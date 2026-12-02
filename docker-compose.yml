@@ -1,0 +1,11 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+    container_name: circuitomenores-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
