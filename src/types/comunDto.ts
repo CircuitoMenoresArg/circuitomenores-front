@@ -1,0 +1,71 @@
+export interface ProblemDetailsDto {
+  status?: number
+  title?: string
+  detail?: string
+  instance?: string
+  errors?: Record<string, string[]>
+}
+
+export type RolUsuario = 'SuperAdmin' | 'Profesor'
+export type EstadoEtapa =
+  | 'Borrador'
+  | 'InscripcionAbierta'
+  | 'InscripcionCerrada'
+  | 'EnCurso'
+  | 'Finalizada'
+export type TipoJornada = 'SabadoZonas' | 'DomingoLlaves'
+export type MetodoPago = 'Efectivo' | 'Transferencia'
+
+export const RolUsuarioNum = {
+  SuperAdmin: 1,
+  Profesor: 2,
+} as const
+
+export const EstadoEtapaNum = {
+  Borrador: 1,
+  InscripcionAbierta: 2,
+  InscripcionCerrada: 3,
+  EnCurso: 4,
+  Finalizada: 5,
+} as const
+
+export const TipoJornadaNum = {
+  SabadoZonas: 1,
+  DomingoLlaves: 2,
+} as const
+
+export const MetodoPagoNum = {
+  Efectivo: 1,
+  Transferencia: 2,
+} as const
+
+export const ETIQUETA_ROL_USUARIO: Record<RolUsuario, string> = {
+  SuperAdmin: 'SuperAdmin',
+  Profesor: 'Profesor',
+}
+
+export const ETIQUETA_ESTADO_ETAPA: Record<EstadoEtapa, string> = {
+  Borrador: 'Borrador',
+  InscripcionAbierta: 'Inscripción abierta',
+  InscripcionCerrada: 'Inscripción cerrada',
+  EnCurso: 'En curso',
+  Finalizada: 'Finalizada',
+}
+
+export const ETIQUETA_TIPO_JORNADA: Record<TipoJornada, string> = {
+  SabadoZonas: 'Sábado · Zonas',
+  DomingoLlaves: 'Domingo · Llaves',
+}
+
+export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
+  Efectivo: 'Efectivo',
+  Transferencia: 'Transferencia',
+}
+
+export const TRANSICIONES_ESTADO_ETAPA: Record<EstadoEtapa, EstadoEtapa[]> = {
+  Borrador: ['InscripcionAbierta'],
+  InscripcionAbierta: ['InscripcionCerrada'],
+  InscripcionCerrada: ['InscripcionAbierta', 'EnCurso'],
+  EnCurso: ['Finalizada'],
+  Finalizada: [],
+}
