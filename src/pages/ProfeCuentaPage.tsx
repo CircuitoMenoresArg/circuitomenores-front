@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Receipt, SlidersHorizontal, Users } from 'lucide-react'
 import { obtenerEtapaDetalle } from '../api/etapasApi'
 import { obtenerMiEstadoCuenta } from '../api/finanzasApi'
+import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { BadgeSaldo } from '../components/EstadoBadge'
-import { LayoutAppShell } from '../components/LayoutAppShell'
+import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
 import type { EtapaDetalleDto } from '../types/etapaDto'
 import type { EstadoCuentaEscuelitaDto } from '../types/finanzasDto'
 import { formatearArs, formatearFecha } from '../utils/formatoMoneda'
 
 export function ProfeCuentaPage() {
   const { etapaId = '' } = useParams()
+  const { usuario } = useAuth()
   const [etapa, setEtapa] = useState<EtapaDetalleDto | null>(null)
   const [cuentas, setCuentas] = useState<EstadoCuentaEscuelitaDto[]>([])
   const [cargando, setCargando] = useState(true)
@@ -40,10 +42,47 @@ export function ProfeCuentaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etapaId])
 
+  const menuContextual = useMemo<MenuContextualSeccion | undefined>(() => {
+    if (!etapa) return undefined
+    const soyOrganizador = etapa.organizadorId === usuario?.id
+
+    return {
+      titulo: 'Etapa activa',
+      subtitulo: etapa.nombre,
+      items: [
+        {
+          id: 'inscripcion',
+          etiqueta: 'Inscripción',
+          icono: <Users className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          to: `/profe/etapas/${etapaId}/inscripcion`,
+        },
+        {
+          id: 'cuenta',
+          etiqueta: 'Mi cuenta',
+          icono: <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          to: `/profe/etapas/${etapaId}/cuenta`,
+        },
+        ...(soyOrganizador
+          ? [
+              {
+                id: 'organizar',
+                etiqueta: 'Organizar etapa',
+                icono: (
+                  <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ),
+                to: `/organizador/etapas/${etapaId}`,
+              },
+            ]
+          : []),
+      ],
+    }
+  }, [etapa, etapaId, usuario?.id])
+
   return (
     <LayoutAppShell
       titulo={etapa ? `Estado de cuenta · ${etapa.nombre}` : 'Estado de cuenta'}
       subtitulo="Detalle de aranceles por jugador inscripto y pagos registrados."
+      menuContextual={menuContextual}
     >
       <div className="space-y-5">
         <div>

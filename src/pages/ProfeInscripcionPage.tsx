@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Search, UserCheck, Users } from 'lucide-react'
+import { ArrowLeft, Receipt, Search, SlidersHorizontal, UserCheck, Users } from 'lucide-react'
 import { listarEscuelitas } from '../api/escuelitasApi'
 import { obtenerEtapaDetalle } from '../api/etapasApi'
 import { listarJugadores } from '../api/jugadoresApi'
@@ -9,7 +9,7 @@ import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { ConfirmarModal } from '../components/ConfirmarModal'
 import { BadgeEstadoEtapa } from '../components/EstadoBadge'
-import { LayoutAppShell } from '../components/LayoutAppShell'
+import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
 import { ParejaCard } from '../components/ParejaCard'
 import { ETIQUETA_ESTADO_ETAPA, type EstadoEtapa } from '../types/comunDto'
 import type { EscuelitaDto } from '../types/escuelitaDto'
@@ -199,10 +199,47 @@ export function ProfeInscripcionPage() {
     }
   }
 
+  const menuContextual = useMemo<MenuContextualSeccion | undefined>(() => {
+    if (!etapa) return undefined
+    const soyOrganizador = etapa.organizadorId === usuario?.id
+
+    return {
+      titulo: 'Etapa activa',
+      subtitulo: etapa.nombre,
+      items: [
+        {
+          id: 'inscripcion',
+          etiqueta: 'Inscripción',
+          icono: <Users className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          to: `/profe/etapas/${etapaId}/inscripcion`,
+        },
+        {
+          id: 'cuenta',
+          etiqueta: 'Mi cuenta',
+          icono: <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          to: `/profe/etapas/${etapaId}/cuenta`,
+        },
+        ...(soyOrganizador
+          ? [
+              {
+                id: 'organizar',
+                etiqueta: 'Organizar etapa',
+                icono: (
+                  <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ),
+                to: `/organizador/etapas/${etapaId}`,
+              },
+            ]
+          : []),
+      ],
+    }
+  }, [etapa, etapaId, usuario?.id])
+
   return (
     <LayoutAppShell
       titulo={etapa ? `Inscripción · ${etapa.nombre}` : 'Inscripción de Parejas'}
       subtitulo="Armá parejas propias o mixtas con alumnos de otras escuelitas."
+      menuContextual={menuContextual}
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

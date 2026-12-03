@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Check, Copy, KeyRound } from 'lucide-react'
+import { Check, Copy, KeyRound, MessageCircle } from 'lucide-react'
+import { construirUrlWhatsApp } from '../utils/formatoMoneda'
 
 interface PinUnicoModalProps {
   abierto: boolean
   nombreSede: string
   pin: string
   titulo?: string
+  urlPlanillero?: string
   onCerrar: () => void
 }
 
@@ -22,11 +24,16 @@ export function PinUnicoModal({
   nombreSede,
   pin,
   titulo = 'PIN de Planillero generado',
+  urlPlanillero,
   onCerrar,
 }: PinUnicoModalProps) {
   const [copiado, setCopiado] = useState(false)
 
   if (!abierto) return null
+
+  const mensajeWhatsApp = urlPlanillero
+    ? `Planilla en vivo · Sede: ${nombreSede}\nLink: ${urlPlanillero}\nPIN de acceso: ${pin}`
+    : null
 
   async function copiarPin() {
     try {
@@ -91,6 +98,18 @@ export function PinUnicoModal({
               </>
             )}
           </button>
+
+          {mensajeWhatsApp && (
+            <a
+              href={construirUrlWhatsApp(mensajeWhatsApp)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-bosque px-4 py-2.5 text-sm font-bold text-lima transition hover:bg-bosque-suave"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Enviar link + PIN por WhatsApp</span>
+            </a>
+          )}
 
           <button
             type="button"

@@ -15,6 +15,7 @@ export type EstadoEtapa =
   | 'Finalizada'
 export type TipoJornada = 'SabadoZonas' | 'DomingoLlaves'
 export type MetodoPago = 'Efectivo' | 'Transferencia'
+export type EstadoPartido = 'Programado' | 'Finalizado' | 'Walkover' | 'Retiro'
 
 export const RolUsuarioNum = {
   SuperAdmin: 1,
@@ -39,6 +40,13 @@ export const MetodoPagoNum = {
   Transferencia: 2,
 } as const
 
+export const EstadoPartidoNum = {
+  Programado: 1,
+  Finalizado: 2,
+  Walkover: 3,
+  Retiro: 4,
+} as const
+
 export const ETIQUETA_ROL_USUARIO: Record<RolUsuario, string> = {
   SuperAdmin: 'SuperAdmin',
   Profesor: 'Profesor',
@@ -60,6 +68,13 @@ export const ETIQUETA_TIPO_JORNADA: Record<TipoJornada, string> = {
 export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
   Efectivo: 'Efectivo',
   Transferencia: 'Transferencia',
+}
+
+export const ETIQUETA_ESTADO_PARTIDO: Record<EstadoPartido, string> = {
+  Programado: 'Programado',
+  Finalizado: 'Finalizado',
+  Walkover: 'W.O.',
+  Retiro: 'Retiro',
 }
 
 export const TRANSICIONES_ESTADO_ETAPA: Record<EstadoEtapa, EstadoEtapa[]> = {

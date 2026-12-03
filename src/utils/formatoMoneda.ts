@@ -58,3 +58,15 @@ export function asegurarTimeOnly(valor: string): string {
   if (/^\d{2}:\d{2}$/.test(limpio)) return `${limpio}:00`
   return limpio
 }
+
+export function construirUrlPlanillero(sedeId: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:5173'
+  return `${origin}/planillero/${sedeId}`
+}
+
+export function construirUrlWhatsApp(mensaje: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(mensaje)}`
+}

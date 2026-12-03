@@ -7,6 +7,8 @@ import { AdminEtapasPage } from './pages/AdminEtapasPage'
 import { AdminUsuariosPage } from './pages/AdminUsuariosPage'
 import { LoginPage } from './pages/LoginPage'
 import { OrganizadorEtapaPage } from './pages/OrganizadorEtapaPage'
+import { PlanilleroLoginPage } from './pages/PlanilleroLoginPage'
+import { PlanilleroPartidosPage } from './pages/PlanilleroPartidosPage'
 import { ProfeCuentaPage } from './pages/ProfeCuentaPage'
 import { ProfeEtapasPage } from './pages/ProfeEtapasPage'
 import { ProfeInscripcionPage } from './pages/ProfeInscripcionPage'
@@ -117,6 +119,13 @@ export function AppRoutes() {
             <OrganizadorEtapaPage />
           </RutaProtegida>
         }
+      />
+
+      {/* Planillero en Sede (acceso por URL/QR + PIN) */}
+      <Route path="/planillero/:etapaSedeId" element={<PlanilleroLoginPage />} />
+      <Route
+        path="/planillero/:etapaSedeId/partidos"
+        element={<PlanilleroPartidosPage />}
       />
 
       <Route path="*" element={<Navigate to="/" replace />} />

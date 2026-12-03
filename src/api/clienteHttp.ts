@@ -1,16 +1,25 @@
 import type { ProblemDetailsDto } from '../types/comunDto'
+import type { SesionPlanilleroDto } from '../types/planilleroDto'
 
 export const API_BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
   'http://localhost:5000'
 
 const TOKEN_STORAGE_KEY = 'cm_access_token'
+const PLANILLERO_SESSION_KEY = 'cm_planillero_session'
 
 type UnauthorizedHandler = () => void
 let unauthorizedHandler: UnauthorizedHandler | null = null
+let planilleroUnauthorizedHandler: UnauthorizedHandler | null = null
 
 export function registrarHandlerNoAutorizado(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler
+}
+
+export function registrarHandlerPlanilleroNoAutorizado(
+  handler: UnauthorizedHandler | null,
+): void {
+  planilleroUnauthorizedHandler = handler
 }
 
 export function obtenerTokenAlmacenado(): string | null {
@@ -32,6 +41,32 @@ export function guardarTokenAlmacenado(token: string): void {
 export function limpiarTokenAlmacenado(): void {
   try {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+  } catch {
+    // Ignorar error de storage
+  }
+}
+
+export function obtenerSesionPlanillero(): SesionPlanilleroDto | null {
+  try {
+    const raw = window.localStorage.getItem(PLANILLERO_SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as SesionPlanilleroDto
+  } catch {
+    return null
+  }
+}
+
+export function guardarSesionPlanillero(sesion: SesionPlanilleroDto): void {
+  try {
+    window.localStorage.setItem(PLANILLERO_SESSION_KEY, JSON.stringify(sesion))
+  } catch {
+    // Storage puede no estar disponible
+  }
+}
+
+export function limpiarSesionPlanillero(): void {
+  try {
+    window.localStorage.removeItem(PLANILLERO_SESSION_KEY)
   } catch {
     // Ignorar error de storage
   }
@@ -70,6 +105,8 @@ export function mensajePorCodigoHttp(status: number): string {
       return 'No se encontró el recurso solicitado.'
     case 409:
       return 'Ya existe un registro con esos datos o hay un conflicto de estado.'
+    case 429:
+      return 'Demasiados intentos de PIN. Esperá unos segundos antes de volver a intentar.'
     default:
       if (status >= 500) {
         return 'Error interno del servidor. Intentá nuevamente en unos instantes.'
@@ -111,6 +148,7 @@ export interface RequestOptions {
   signal?: AbortSignal
   sinAuth?: boolean
   ignorar401Global?: boolean
+  authScope?: 'usuario' | 'planillero'
 }
 
 async function parsearProblemDetails(response: Response): Promise<ProblemDetailsDto | null> {
@@ -130,7 +168,14 @@ export async function requestJson<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, signal, sinAuth = false, ignorar401Global = false } = options
+  const {
+    method = 'GET',
+    body,
+    signal,
+    sinAuth = false,
+    ignorar401Global = false,
+    authScope = 'usuario',
+  } = options
   const headers: Record<string, string> = {
     Accept: 'application/json, application/problem+json',
   }
@@ -140,7 +185,10 @@ export async function requestJson<T>(
   }
 
   if (!sinAuth) {
-    const token = obtenerTokenAlmacenado()
+    const token =
+      authScope === 'planillero'
+        ? obtenerSesionPlanillero()?.accessToken ?? null
+        : obtenerTokenAlmacenado()
     if (token) {
       headers.Authorization = `Bearer ${token}`
     }
@@ -173,8 +221,13 @@ export async function requestJson<T>(
     const detail = problem?.detail || (!problem ? fallbackHttp : undefined)
 
     if (response.status === 401 && !ignorar401Global) {
-      limpiarTokenAlmacenado()
-      unauthorizedHandler?.()
+      if (authScope === 'planillero') {
+        limpiarSesionPlanillero()
+        planilleroUnauthorizedHandler?.()
+      } else {
+        limpiarTokenAlmacenado()
+        unauthorizedHandler?.()
+      }
     }
 
     throw new ApiError(status, title, detail, problem?.errors)

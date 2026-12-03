@@ -62,3 +62,25 @@ export function actualizarJornada(
     },
   )
 }
+
+export function cerrarJornada(
+  etapaId: string,
+  sedeId: string,
+  jornadaId: string,
+): Promise<JornadaDto> {
+  return requestJson<JornadaDto>(
+    `/api/etapas/${etapaId}/sedes/${sedeId}/jornadas/${jornadaId}/cerrar`,
+    { method: 'POST' },
+  )
+}
+
+export function reabrirJornada(
+  etapaId: string,
+  sedeId: string,
+  jornadaId: string,
+): Promise<JornadaDto> {
+  return requestJson<JornadaDto>(
+    `/api/etapas/${etapaId}/sedes/${sedeId}/jornadas/${jornadaId}/reabrir`,
+    { method: 'POST' },
+  )
+}

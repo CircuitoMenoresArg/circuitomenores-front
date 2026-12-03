@@ -3,13 +3,20 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarClock,
+  Clock,
+  Grid2x2,
   KeyRound,
+  Lock,
+  LockOpen,
   MapPin,
   Pencil,
   Plus,
+  QrCode,
   Receipt,
   Settings,
   Trash2,
+  Users,
+  Wallet,
 } from 'lucide-react'
 import {
   actualizarPreciosEtapa,
@@ -24,18 +31,23 @@ import {
 import {
   actualizarJornada,
   actualizarSede,
+  cerrarJornada,
   crearJornada,
   crearSede,
   listarSedes,
+  reabrirJornada,
   rotarPinSede,
 } from '../api/sedesApi'
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { ConfirmarModal } from '../components/ConfirmarModal'
 import { BadgeEstadoEtapa, BadgeSaldo } from '../components/EstadoBadge'
-import { LayoutAppShell } from '../components/LayoutAppShell'
+import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
+import { OrganizadorHorariosTab } from '../components/OrganizadorHorariosTab'
+import { OrganizadorZonasTab } from '../components/OrganizadorZonasTab'
 import { PagoMixtoModal } from '../components/PagoMixtoModal'
 import { PinUnicoModal } from '../components/PinUnicoModal'
+import { QrPlanilleroModal } from '../components/QrPlanilleroModal'
 import {
   ETIQUETA_ESTADO_ETAPA,
   ETIQUETA_TIPO_JORNADA,
@@ -54,12 +66,13 @@ import type {
 import type { JornadaDto, SedeDto } from '../types/sedeDto'
 import {
   asegurarTimeOnly,
+  construirUrlPlanillero,
   formatearArs,
   formatearFecha,
   formatearHora,
 } from '../utils/formatoMoneda'
 
-type TabOrganizador = 'configuracion' | 'sedes' | 'caja'
+type TabOrganizador = 'configuracion' | 'sedes' | 'zonas' | 'horarios' | 'caja'
 
 export function OrganizadorEtapaPage() {
   const { etapaId = '' } = useParams()
@@ -90,12 +103,19 @@ export function OrganizadorEtapaPage() {
   const [guardandoSede, setGuardandoSede] = useState(false)
   const [pinModal, setPinModal] = useState<{
     abierto: boolean
+    sedeId: string
     nombreSede: string
     pin: string
     titulo: string
-  }>({ abierto: false, nombreSede: '', pin: '', titulo: '' })
+  }>({ abierto: false, sedeId: '', nombreSede: '', pin: '', titulo: '' })
+  const [sedeQrModal, setSedeQrModal] = useState<SedeDto | null>(null)
   const [sedeARotarPin, setSedeARotarPin] = useState<SedeDto | null>(null)
   const [rotandoPin, setRotandoPin] = useState(false)
+  const [jornadaACerrar, setJornadaACerrar] = useState<{
+    sedeId: string
+    jornada: JornadaDto
+  } | null>(null)
+  const [procesandoJornadaEstado, setProcesandoJornadaEstado] = useState(false)
 
   // Jornadas
   const [sedeJornadaFormId, setSedeJornadaFormId] = useState<string | null>(null)
@@ -255,6 +275,7 @@ export function OrganizadorEtapaPage() {
         setSedes((prev) => [...prev, creada.sede])
         setPinModal({
           abierto: true,
+          sedeId: creada.sede.id,
           nombreSede: creada.sede.nombreComplejo,
           pin: creada.pinPlanillero,
           titulo: 'PIN de Planillero generado',
@@ -274,10 +295,12 @@ export function OrganizadorEtapaPage() {
     setRotandoPin(true)
     try {
       const res = await rotarPinSede(etapaId, sedeARotarPin.id)
+      const sedeIdRotada = sedeARotarPin.id
       const nombreSede = sedeARotarPin.nombreComplejo
       setSedeARotarPin(null)
       setPinModal({
         abierto: true,
+        sedeId: sedeIdRotada,
         nombreSede,
         pin: res.pinPlanillero,
         titulo: 'Nuevo PIN rotado',
@@ -399,6 +422,61 @@ export function OrganizadorEtapaPage() {
     }
   }
 
+  async function confirmarCerrarJornada() {
+    if (!etapaId || !jornadaACerrar) return
+    setProcesandoJornadaEstado(true)
+    setError(null)
+    try {
+      const actualizada = await cerrarJornada(
+        etapaId,
+        jornadaACerrar.sedeId,
+        jornadaACerrar.jornada.id,
+      )
+      setSedes((prev) =>
+        prev.map((s) =>
+          s.id === jornadaACerrar.sedeId
+            ? {
+                ...s,
+                jornadas: s.jornadas.map((j) =>
+                  j.id === actualizada.id ? actualizada : j,
+                ),
+              }
+            : s,
+        ),
+      )
+      setJornadaACerrar(null)
+      setMensajeOk('Jornada cerrada. Los planilleros quedaron bloqueados en esta jornada.')
+    } catch (err) {
+      setError(err)
+      setJornadaACerrar(null)
+    } finally {
+      setProcesandoJornadaEstado(false)
+    }
+  }
+
+  async function handleReabrirJornada(sedeId: string, jornada: JornadaDto) {
+    if (!etapaId) return
+    setError(null)
+    try {
+      const actualizada = await reabrirJornada(etapaId, sedeId, jornada.id)
+      setSedes((prev) =>
+        prev.map((s) =>
+          s.id === sedeId
+            ? {
+                ...s,
+                jornadas: s.jornadas.map((j) =>
+                  j.id === actualizada.id ? actualizada : j,
+                ),
+              }
+            : s,
+        ),
+      )
+      setMensajeOk('Jornada reabierta para planilleros.')
+    } catch (err) {
+      setError(err)
+    }
+  }
+
   async function confirmarAnulacionPago() {
     if (!etapaId || !pagoAAnular) return
     setAnulandoPago(true)
@@ -418,10 +496,75 @@ export function OrganizadorEtapaPage() {
   const volverRuta =
     usuario?.rol === 'SuperAdmin' ? '/admin/etapas' : '/profe/etapas'
 
+  const menuContextual = useMemo<MenuContextualSeccion | undefined>(() => {
+    if (!etapa || !tienePermiso) return undefined
+
+    return {
+      titulo: 'Organizador de etapa',
+      subtitulo: etapa.nombre,
+      items: [
+        {
+          id: 'configuracion',
+          etiqueta: 'Configuración',
+          icono: <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'configuracion',
+          onClick: () => setTab('configuracion'),
+        },
+        {
+          id: 'sedes',
+          etiqueta: 'Sedes y PIN',
+          icono: <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'sedes',
+          badge: sedes.length > 0 ? String(sedes.length) : undefined,
+          onClick: () => setTab('sedes'),
+        },
+        {
+          id: 'zonas',
+          etiqueta: 'Zonas',
+          icono: <Grid2x2 className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'zonas',
+          onClick: () => setTab('zonas'),
+        },
+        {
+          id: 'horarios',
+          etiqueta: 'Horarios',
+          icono: <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'horarios',
+          onClick: () => setTab('horarios'),
+        },
+        {
+          id: 'caja',
+          etiqueta: 'Caja',
+          icono: <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'caja',
+          onClick: () => setTab('caja'),
+        },
+      ],
+      linksSecundarios:
+        usuario?.rol === 'Profesor'
+          ? [
+              {
+                id: 'inscripcion',
+                etiqueta: 'Inscripción',
+                icono: <Users className="h-4 w-4 shrink-0" aria-hidden="true" />,
+                to: `/profe/etapas/${etapaId}/inscripcion`,
+              },
+              {
+                id: 'cuenta',
+                etiqueta: 'Mi cuenta',
+                icono: <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />,
+                to: `/profe/etapas/${etapaId}/cuenta`,
+              },
+            ]
+          : undefined,
+    }
+  }, [etapa, tienePermiso, tab, sedes.length, usuario?.rol, etapaId])
+
   return (
     <LayoutAppShell
       titulo={etapa ? `Organizar · ${etapa.nombre}` : 'Panel Organizador'}
       subtitulo="Precios, estado de etapa, sedes/jornadas con PIN y módulo de caja."
+      menuContextual={menuContextual}
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -465,18 +608,18 @@ export function OrganizadorEtapaPage() {
           </div>
         ) : (
           <>
-            {/* Navegación por pestañas del Organizador */}
+            {/* Navegación por pestañas del Organizador (móvil/tablet chica; en desktop va en sidebar) */}
             <div
               role="tablist"
               aria-label="Secciones del panel organizador"
-              className="grid grid-cols-3 gap-1.5 rounded-2xl border border-borde bg-arena p-1.5"
+              className="flex gap-1.5 overflow-x-auto rounded-2xl border border-borde bg-arena p-1.5 sm:grid sm:grid-cols-5 md:hidden"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={tab === 'configuracion'}
                 onClick={() => setTab('configuracion')}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
                   tab === 'configuracion'
                     ? 'bg-bosque text-lima'
                     : 'text-tinta-suave hover:text-bosque'
@@ -491,7 +634,7 @@ export function OrganizadorEtapaPage() {
                 role="tab"
                 aria-selected={tab === 'sedes'}
                 onClick={() => setTab('sedes')}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
                   tab === 'sedes'
                     ? 'bg-bosque text-lima'
                     : 'text-tinta-suave hover:text-bosque'
@@ -504,9 +647,39 @@ export function OrganizadorEtapaPage() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={tab === 'zonas'}
+                onClick={() => setTab('zonas')}
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
+                  tab === 'zonas'
+                    ? 'bg-bosque text-lima'
+                    : 'text-tinta-suave hover:text-bosque'
+                }`}
+              >
+                <Grid2x2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Zonas</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'horarios'}
+                onClick={() => setTab('horarios')}
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
+                  tab === 'horarios'
+                    ? 'bg-bosque text-lima'
+                    : 'text-tinta-suave hover:text-bosque'
+                }`}
+              >
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Horarios</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
                 aria-selected={tab === 'caja'}
                 onClick={() => setTab('caja')}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
                   tab === 'caja'
                     ? 'bg-bosque text-lima'
                     : 'text-tinta-suave hover:text-bosque'
@@ -722,6 +895,15 @@ export function OrganizadorEtapaPage() {
 
                             <button
                               type="button"
+                              onClick={() => setSedeQrModal(sede)}
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-bosque bg-crema px-3.5 py-1.5 text-xs font-bold text-bosque hover:bg-arena cursor-pointer"
+                            >
+                              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>QR / Link</span>
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => setSedeARotarPin(sede)}
                               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-bosque px-3.5 py-1.5 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
                             >
@@ -886,6 +1068,30 @@ export function OrganizadorEtapaPage() {
                                   onChange={(e) => setDuracionTurno(e.target.value)}
                                   className="min-h-11 w-full rounded-xl border border-borde bg-papel px-3 text-base text-bosque tabular-nums"
                                 />
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDuracionTurno('40')}
+                                    className={`rounded-lg border px-2 py-1 text-xs font-semibold cursor-pointer ${
+                                      duracionTurno === '40'
+                                        ? 'border-bosque bg-bosque text-lima'
+                                        : 'border-borde bg-papel text-bosque hover:bg-arena'
+                                    }`}
+                                  >
+                                    40 min (D1–D5)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDuracionTurno('60')}
+                                    className={`rounded-lg border px-2 py-1 text-xs font-semibold cursor-pointer ${
+                                      duracionTurno === '60'
+                                        ? 'border-bosque bg-bosque text-lima'
+                                        : 'border-borde bg-papel text-bosque hover:bg-arena'
+                                    }`}
+                                  >
+                                    60 min (Competencia)
+                                  </button>
+                                </div>
                               </div>
                             </div>
 
@@ -935,6 +1141,47 @@ export function OrganizadorEtapaPage() {
                                       {formatearHora(j.horaFinBreak)}
                                     </p>
                                   )}
+                                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+                                        j.cerrada
+                                          ? 'bg-bosque text-lima'
+                                          : 'bg-saldado-suave text-saldado'
+                                      }`}
+                                    >
+                                      {j.cerrada ? (
+                                        <>
+                                          <Lock className="h-3 w-3" aria-hidden="true" />
+                                          <span>Cerrada</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <LockOpen className="h-3 w-3" aria-hidden="true" />
+                                          <span>Abierta</span>
+                                        </>
+                                      )}
+                                    </span>
+
+                                    {j.cerrada ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleReabrirJornada(sede.id, j)}
+                                        className="rounded-lg border border-borde bg-papel px-2.5 py-1 text-xs font-bold text-bosque hover:bg-arena cursor-pointer"
+                                      >
+                                        Reabrir jornada
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setJornadaACerrar({ sedeId: sede.id, jornada: j })
+                                        }
+                                        className="rounded-lg bg-bosque px-2.5 py-1 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
+                                      >
+                                        Cerrar jornada
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
 
                                 <button
@@ -956,7 +1203,21 @@ export function OrganizadorEtapaPage() {
               </div>
             )}
 
-            {/* TAB 3: CAJA Y PAGOS */}
+            {/* TAB ZONAS */}
+            {tab === 'zonas' && (
+              <OrganizadorZonasTab etapaId={etapaId} categorias={etapa.categorias} />
+            )}
+
+            {/* TAB HORARIOS */}
+            {tab === 'horarios' && (
+              <OrganizadorHorariosTab
+                etapaId={etapaId}
+                categorias={etapa.categorias}
+                sedes={sedes}
+              />
+            )}
+
+            {/* TAB CAJA Y PAGOS */}
             {tab === 'caja' && resumen && (
               <div className="space-y-5">
                 <section className="rounded-2xl bg-bosque p-5 text-papel space-y-4">
@@ -1174,7 +1435,34 @@ export function OrganizadorEtapaPage() {
         nombreSede={pinModal.nombreSede}
         pin={pinModal.pin}
         titulo={pinModal.titulo}
+        urlPlanillero={
+          pinModal.sedeId ? construirUrlPlanillero(pinModal.sedeId) : undefined
+        }
         onCerrar={() => setPinModal((prev) => ({ ...prev, abierto: false }))}
+      />
+
+      <QrPlanilleroModal
+        key={sedeQrModal?.id ?? 'sin-qr'}
+        abierto={Boolean(sedeQrModal)}
+        sedeId={sedeQrModal?.id || ''}
+        nombreComplejo={sedeQrModal?.nombreComplejo || ''}
+        etapaNombre={etapa?.nombre || ''}
+        onCerrar={() => setSedeQrModal(null)}
+      />
+
+      <ConfirmarModal
+        abierto={Boolean(jornadaACerrar)}
+        titulo="Cerrar jornada de sede"
+        descripcion={
+          jornadaACerrar
+            ? `¿Confirmás cerrar la jornada del ${formatearFecha(jornadaACerrar.jornada.fecha)}? Los planilleros de esta sede ya no podrán cargar ni modificar resultados.`
+            : ''
+        }
+        textoConfirmar="Cerrar jornada"
+        variante="bosque"
+        procesando={procesandoJornadaEstado}
+        onConfirmar={() => void confirmarCerrarJornada()}
+        onCancelar={() => setJornadaACerrar(null)}
       />
 
       <ConfirmarModal

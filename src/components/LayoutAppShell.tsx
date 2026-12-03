@@ -4,6 +4,23 @@ import { Building2, CalendarDays, LogOut, ShieldCheck, Users } from 'lucide-reac
 import { useAuth } from '../auth/authContextBase'
 import { LogoMarca } from './LogoMarca'
 
+export interface MenuContextualItem {
+  id: string
+  etiqueta: string
+  icono: ReactNode
+  to?: string
+  onClick?: () => void
+  activo?: boolean
+  badge?: string
+}
+
+export interface MenuContextualSeccion {
+  titulo: string
+  subtitulo?: string
+  items: MenuContextualItem[]
+  linksSecundarios?: MenuContextualItem[]
+}
+
 interface NavItem {
   to: string
   etiqueta: string
@@ -13,10 +30,12 @@ interface NavItem {
 export function LayoutAppShell({
   titulo,
   subtitulo,
+  menuContextual,
   children,
 }: {
   titulo: string
   subtitulo?: string
+  menuContextual?: MenuContextualSeccion
   children: ReactNode
 }) {
   const { usuario, cerrarSesion } = useAuth()
@@ -63,8 +82,8 @@ export function LayoutAppShell({
   return (
     <div className="min-h-screen bg-crema text-bosque md:flex">
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between bg-bosque text-crema border-r border-bosque-suave p-5">
-        <div className="space-y-7">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col bg-bosque text-crema border-r border-bosque-suave">
+        <div className="shrink-0 px-5 pt-5 pb-4">
           <div className="flex items-center gap-3">
             <LogoMarca size="md" />
             <div className="min-w-0">
@@ -76,28 +95,163 @@ export function LayoutAppShell({
               </p>
             </div>
           </div>
-
-          <nav aria-label="Navegación principal" className="space-y-1.5">
-            {items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                    isActive
-                      ? 'bg-lima text-bosque'
-                      : 'text-crema/90 hover:bg-bosque-suave hover:text-papel'
-                  }`
-                }
-              >
-                {item.icono}
-                <span>{item.etiqueta}</span>
-              </NavLink>
-            ))}
-          </nav>
         </div>
 
-        <div className="space-y-3 border-t border-bosque-suave pt-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 space-y-5">
+          <div>
+            <p className="px-2 text-[11px] font-bold tracking-wider text-arena/70 uppercase">
+              {esSuperAdmin ? 'Administración' : 'General'}
+            </p>
+            <nav aria-label="Navegación principal" className="mt-2 space-y-1">
+              {items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={Boolean(menuContextual)}
+                  className={({ isActive }) =>
+                    `flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      isActive
+                        ? 'bg-lima text-bosque'
+                        : 'text-crema/90 hover:bg-bosque-suave hover:text-papel'
+                    }`
+                  }
+                >
+                  {item.icono}
+                  <span>{item.etiqueta}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+
+          {menuContextual && (
+            <div className="border-t border-bosque-suave pt-4">
+              <div className="px-2">
+                <p className="text-[11px] font-bold tracking-wider text-lima uppercase">
+                  {menuContextual.titulo}
+                </p>
+                {menuContextual.subtitulo && (
+                  <p
+                    title={menuContextual.subtitulo}
+                    className="mt-0.5 truncate text-xs font-medium text-arena/85"
+                  >
+                    {menuContextual.subtitulo}
+                  </p>
+                )}
+              </div>
+
+              <nav
+                aria-label={menuContextual.titulo}
+                className="mt-2.5 space-y-1"
+              >
+                {menuContextual.items.map((item) => {
+                  const baseClass =
+                    'flex min-h-10 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold transition'
+                  const estadoClass = (activo: boolean) =>
+                    activo
+                      ? 'bg-lima text-bosque'
+                      : 'text-crema/90 hover:bg-bosque-suave hover:text-papel'
+
+                  if (item.to) {
+                    return (
+                      <NavLink
+                        key={item.id}
+                        to={item.to}
+                        end
+                        className={({ isActive }) =>
+                          `${baseClass} ${estadoClass(isActive)}`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              {item.icono}
+                              <span className="truncate">{item.etiqueta}</span>
+                            </span>
+                            {item.badge && (
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                                  isActive
+                                    ? 'bg-bosque/15 text-bosque'
+                                    : 'bg-bosque-suave text-lima'
+                                }`}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </NavLink>
+                    )
+                  }
+
+                  const activo = Boolean(item.activo)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={item.onClick}
+                      aria-current={activo ? 'page' : undefined}
+                      className={`${baseClass} cursor-pointer ${estadoClass(activo)}`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        {item.icono}
+                        <span className="truncate">{item.etiqueta}</span>
+                      </span>
+                      {item.badge && (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                            activo
+                              ? 'bg-bosque/15 text-bosque'
+                              : 'bg-bosque-suave text-lima'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </nav>
+
+              {menuContextual.linksSecundarios &&
+                menuContextual.linksSecundarios.length > 0 && (
+                  <div className="mt-3 space-y-1 border-t border-bosque-suave/70 pt-3">
+                    {menuContextual.linksSecundarios.map((link) =>
+                      link.to ? (
+                        <NavLink
+                          key={link.id}
+                          to={link.to}
+                          end
+                          className={({ isActive }) =>
+                            `flex min-h-9 items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                              isActive
+                                ? 'bg-lima text-bosque'
+                                : 'text-arena/90 hover:bg-bosque-suave hover:text-papel'
+                            }`
+                          }
+                        >
+                          {link.icono}
+                          <span className="truncate">{link.etiqueta}</span>
+                        </NavLink>
+                      ) : (
+                        <button
+                          key={link.id}
+                          type="button"
+                          onClick={link.onClick}
+                          className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-arena/90 transition hover:bg-bosque-suave hover:text-papel cursor-pointer"
+                        >
+                          {link.icono}
+                          <span className="truncate">{link.etiqueta}</span>
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
+            </div>
+          )}
+        </div>
+
+        <div className="shrink-0 space-y-3 border-t border-bosque-suave bg-bosque px-5 py-4">
           <div className="min-w-0">
             <span className="inline-block rounded-full bg-bosque-suave px-2.5 py-0.5 text-xs font-semibold text-lima">
               {usuario?.rol}

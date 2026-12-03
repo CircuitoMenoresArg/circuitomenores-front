@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Receipt, SlidersHorizontal, Users } from 'lucide-react'
 import { listarEtapas } from '../api/etapasApi'
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { BadgeEstadoEtapa } from '../components/EstadoBadge'
-import { LayoutAppShell } from '../components/LayoutAppShell'
+import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
 import type { EtapaResumenDto } from '../types/etapaDto'
 import { formatearArs } from '../utils/formatoMoneda'
 
@@ -32,10 +32,26 @@ export function ProfeEtapasPage() {
     void cargarEtapas()
   }, [])
 
+  const menuContextual = useMemo<MenuContextualSeccion | undefined>(() => {
+    const organizadas = etapas.filter((e) => e.organizadorId === usuario?.id)
+    if (organizadas.length === 0) return undefined
+
+    return {
+      titulo: 'Etapas que organizás',
+      items: organizadas.map((e) => ({
+        id: e.id,
+        etiqueta: e.nombre,
+        icono: <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />,
+        to: `/organizador/etapas/${e.id}`,
+      })),
+    }
+  }, [etapas, usuario?.id])
+
   return (
     <LayoutAppShell
       titulo="Etapas del Circuito"
       subtitulo="Inscribí tus parejas, consultá tu estado de cuenta y gestioná las etapas que organizás."
+      menuContextual={menuContextual}
     >
       <div className="space-y-4">
         {Boolean(error) && (
