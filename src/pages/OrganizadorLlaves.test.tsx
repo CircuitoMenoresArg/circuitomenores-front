@@ -134,6 +134,7 @@ describe('Organizador Domingo (Llaves, Etiquetas, Promoción y Grillado Domingo)
     let editarEtiquetasBody: Record<string, unknown> | null = null
     let promoverBody: Record<string, unknown> | null = null
     let generarGrilladoDomingoBody: Record<string, unknown> | null = null
+    const deshacerUrls: string[] = []
     let estadoLlaveActual: LlaveDetalleDto = LLAVE_INICIAL_VACIA
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -352,6 +353,37 @@ describe('Organizador Domingo (Llaves, Etiquetas, Promoción y Grillado Domingo)
           ),
         )
       }
+      if (
+        url.includes('/api/etapas/etapa-1/partidos/p-semi-1/resultado') &&
+        method === 'DELETE'
+      ) {
+        deshacerUrls.push(url)
+        if (!url.includes('forzarResetLlave=true')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                status: 409,
+                title: 'Conflicto en cascada',
+                detail: 'El partido siguiente en la llave ya tiene resultado cargado.',
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+            ),
+          )
+        }
+
+        estadoLlaveActual = LLAVE_GENERADA
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              partido: LLAVE_GENERADA.partidos[0],
+              tablaZona: null,
+              llaveActualizada: LLAVE_GENERADA,
+              partidosReseteados: ['p-final'],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
       if (url.includes('/api/etapas/etapa-1/horarios') && method === 'GET') {
         return Promise.resolve(
           new Response(JSON.stringify([]), {
@@ -486,6 +518,27 @@ describe('Organizador Domingo (Llaves, Etiquetas, Promoción y Grillado Domingo)
         screen.getByText(/Resultado guardado y avance de llave actualizado/i),
       ).toBeInTheDocument()
     })
+
+    // 4b. Deshacer resultado con confirmación en cascada ante 409
+    fireEvent.click(
+      screen.getByRole('button', { name: /Deshacer resultado cruce #1/i }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Deshacer resultado$/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Confirmar reset en cascada/i)).toBeInTheDocument()
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: /Sí, deshacer y resetear rondas/i }),
+    )
+
+    await waitFor(() => {
+      expect(deshacerUrls).toHaveLength(2)
+    })
+    expect(deshacerUrls[1]).toContain('forzarResetLlave=true')
+    expect(
+      screen.getByText(/Resultado deshecho y 1 partido\(s\) siguiente\(s\) reseteado\(s\)/i),
+    ).toBeInTheDocument()
 
     // 5. Saltar a Horarios del domingo y generar grillado DomingoLlaves (tipoJornada: 2)
     fireEvent.click(screen.getByRole('button', { name: /Horarios del domingo/i }))

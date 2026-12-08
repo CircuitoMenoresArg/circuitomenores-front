@@ -1,7 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { UserPlus } from 'lucide-react'
-import { cambiarEstadoUsuario, crearUsuario, listarUsuarios } from '../api/usuariosApi'
+import { KeyRound, UserPlus } from 'lucide-react'
+import {
+  cambiarEstadoUsuario,
+  crearUsuario,
+  listarUsuarios,
+  resetearPasswordUsuario,
+} from '../api/usuariosApi'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
+import { CambiarPasswordModal } from '../components/CambiarPasswordModal'
 import { LayoutAppShell } from '../components/LayoutAppShell'
 import { RolUsuarioNum } from '../types/comunDto'
 import type { UsuarioDto } from '../types/usuarioDto'
@@ -17,6 +23,8 @@ export function AdminUsuariosPage() {
   const [rol, setRol] = useState<number>(RolUsuarioNum.Profesor)
   const [guardando, setGuardando] = useState(false)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
+  const [usuarioAResetear, setUsuarioAResetear] = useState<UsuarioDto | null>(null)
+  const [mensajeOk, setMensajeOk] = useState<string | null>(null)
 
   async function cargarUsuarios() {
     setCargando(true)
@@ -89,6 +97,15 @@ export function AdminUsuariosPage() {
       <div className="space-y-6">
         {Boolean(error) && (
           <AlertaErrorBanner error={error} onCerrar={() => setError(null)} />
+        )}
+
+        {mensajeOk && (
+          <div
+            role="status"
+            className="rounded-xl border border-saldado/30 bg-saldado-suave px-4 py-2.5 text-sm font-semibold text-saldado"
+          >
+            {mensajeOk}
+          </div>
         )}
 
         <section className="rounded-2xl border border-borde bg-papel p-4 sm:p-5">
@@ -229,7 +246,18 @@ export function AdminUsuariosPage() {
                     </div>
                   </div>
 
-                  <div className="flex justify-end border-t border-borde pt-2.5">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-borde pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMensajeOk(null)
+                        setUsuarioAResetear(u)
+                      }}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-borde bg-crema px-3.5 py-1.5 text-xs font-bold text-bosque transition hover:bg-arena cursor-pointer"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Resetear clave</span>
+                    </button>
                     <button
                       type="button"
                       disabled={actualizandoId === u.id}
@@ -253,6 +281,26 @@ export function AdminUsuariosPage() {
           )}
         </section>
       </div>
+
+      <CambiarPasswordModal
+        abierto={Boolean(usuarioAResetear)}
+        titulo={
+          usuarioAResetear
+            ? `Resetear clave · ${usuarioAResetear.nombre}`
+            : 'Resetear clave'
+        }
+        subtitulo={usuarioAResetear?.email}
+        requierePasswordActual={false}
+        textoConfirmar="Guardar nueva clave"
+        onGuardar={async ({ nuevoPassword }) => {
+          if (!usuarioAResetear) return
+          await resetearPasswordUsuario(usuarioAResetear.id, { nuevoPassword })
+          const nombreReset = usuarioAResetear.nombre
+          setUsuarioAResetear(null)
+          setMensajeOk(`Contraseña reseteada correctamente para ${nombreReset}.`)
+        }}
+        onCerrar={() => setUsuarioAResetear(null)}
+      />
     </LayoutAppShell>
   )
 }

@@ -17,3 +17,8 @@ export interface LoginResponseDto {
   expiresAtUtc: string
   usuario: UsuarioAutenticadoDto
 }
+
+export interface CambiarMiPasswordDto {
+  passwordActual: string
+  nuevoPassword: string
+}

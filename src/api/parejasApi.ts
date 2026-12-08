@@ -1,5 +1,9 @@
 import { requestJson } from './clienteHttp'
-import type { InscribirParejaDto, ParejaDto } from '../types/parejaDto'
+import type {
+  InscribirParejaDto,
+  ParejaDto,
+  ReemplazarJugadorParejaDto,
+} from '../types/parejaDto'
 
 export interface FiltrosParejas {
   etapaCategoriaId?: string
@@ -38,4 +42,18 @@ export function eliminarPareja(etapaId: string, parejaId: string): Promise<void>
   return requestJson<void>(`/api/etapas/${etapaId}/parejas/${parejaId}`, {
     method: 'DELETE',
   })
+}
+
+export function reemplazarJugadorPareja(
+  etapaId: string,
+  parejaId: string,
+  dto: ReemplazarJugadorParejaDto,
+): Promise<ParejaDto> {
+  return requestJson<ParejaDto>(
+    `/api/etapas/${etapaId}/parejas/${parejaId}/reemplazar-jugador`,
+    {
+      method: 'PATCH',
+      body: dto,
+    },
+  )
 }

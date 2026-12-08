@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Lock, LogOut, RefreshCw, Trophy } from 'lucide-react'
 import {
+  ApiError,
   limpiarSesionPlanillero,
   obtenerSesionPlanillero,
   registrarHandlerPlanilleroNoAutorizado,
@@ -167,12 +168,29 @@ export function PlanilleroPartidosPage() {
 
   async function guardarResultado(dto: CargarResultadoPartidoDto) {
     if (!partidoAEditar) return
-    const res = await cargarResultadoPlanillero(partidoAEditar.id, dto)
-    setPartidos((prev) =>
-      prev.map((p) => (p.id === res.partido.id ? res.partido : p)),
-    )
-    setMensajeOk('Resultado guardado y tabla/cuadro actualizado.')
-    void cargarPartidos(true)
+    try {
+      const res = await cargarResultadoPlanillero(partidoAEditar.id, dto)
+      setPartidos((prev) =>
+        prev.map((p) => (p.id === res.partido.id ? res.partido : p)),
+      )
+      setMensajeOk(
+        res.llaveActualizada
+          ? 'Resultado guardado y cuadro de llave actualizado.'
+          : 'Resultado guardado y tabla de zona actualizada.',
+      )
+      void cargarPartidos(true)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        void cargarPartidos(true)
+        const baseDetail = err.detail?.trim() || ''
+        const yaMencionaOrganizador = /organizador/i.test(baseDetail)
+        const detalleFinal = yaMencionaOrganizador
+          ? baseDetail
+          : `${baseDetail ? `${baseDetail} ` : ''}Pedile al organizador que lo corrija desde su panel.`
+        throw new ApiError(409, 'Corrección reservada al organizador', detalleFinal)
+      }
+      throw err
+    }
   }
 
   if (!sesionValida || !sesion) return null

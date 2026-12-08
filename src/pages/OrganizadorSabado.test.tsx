@@ -428,4 +428,257 @@ describe('Organizador Sábado (Zonas, Desempate Manual, Jornada y Grillado)', ()
       ).toBeInTheDocument()
     })
   })
+
+  it('deshace resultado en partido de zona y reemplaza jugador antes del primer partido', async () => {
+    let partidoDeshecho = false
+    let reemplazarBody: Record<string, unknown> | null = null
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          new Response(JSON.stringify(ORG_USER), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url.endsWith('/api/etapas/etapa-1')) {
+        return Promise.resolve(
+          new Response(JSON.stringify(ETAPA_DETALLE), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url.endsWith('/api/etapas/etapa-1/sedes')) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url.endsWith('/api/etapas/etapa-1/finanzas/resumen')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              etapaId: 'etapa-1',
+              totalACobrar: 0,
+              pagadoEfectivo: 0,
+              pagadoTransferencia: 0,
+              totalPagado: 0,
+              saldoPendiente: 0,
+              escuelitas: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.includes('/api/etapas/etapa-1/pagos')) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url.endsWith('/api/etapas/etapa-1/categorias/ecat-1/zonas') && method === 'GET') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                ...ZONAS_EMPATE[0],
+                partidos: [
+                  {
+                    ...ZONAS_EMPATE[0].partidos[0],
+                    id: 'p-zona-jugado',
+                    pareja1Nombre: 'Gómez / Pereyra',
+                    pareja2Nombre: 'Díaz / Ruiz',
+                    estado: partidoDeshecho ? 'Programado' : 'Finalizado',
+                    parejaGanadoraId: partidoDeshecho ? null : 'par-1',
+                  },
+                ],
+                tabla: {
+                  ...ZONAS_EMPATE[0].tabla,
+                  zonaCompleta: false,
+                  requiereDesempate: false,
+                  filas: ZONAS_EMPATE[0].tabla.filas.map((f) => ({
+                    ...f,
+                    pj: 0,
+                    pg: 0,
+                    pp: 0,
+                  })),
+                },
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (
+        url.includes('/api/etapas/etapa-1/partidos/p-zona-jugado/resultado') &&
+        method === 'DELETE'
+      ) {
+        partidoDeshecho = true
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              partido: {
+                ...ZONAS_EMPATE[0].partidos[0],
+                id: 'p-zona-jugado',
+                estado: 'Programado',
+              },
+              tablaZona: ZONAS_EMPATE[0].tabla,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.includes('/api/etapas/etapa-1/parejas') && method === 'GET') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 'par-1',
+                etapaCategoriaId: 'ecat-1',
+                categoriaNombre: 'Sub-12',
+                tipoFormato: 'Competencia6Games',
+                jugador1Id: 'jug-1',
+                jugador1Nombre: 'Mateo Gómez',
+                escuelita1Id: 'esc-1',
+                escuelita1Nombre: 'Bosquecito',
+                precioJugador1: 15000,
+                jugador2Id: 'jug-2',
+                jugador2Nombre: 'Lucas Pereyra',
+                escuelita2Id: 'esc-1',
+                escuelita2Nombre: 'Bosquecito',
+                precioJugador2: 15000,
+                zonaId: 'zona-a',
+                posicionEnZona: null,
+                createdAtUtc: '2026-12-01T12:00:00Z',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.endsWith('/api/escuelitas')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 'esc-1',
+                nombre: 'Bosquecito',
+                localidad: 'Temperley',
+                profesorId: 'profe-org-1',
+                profesorNombre: 'Profe Organizador',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.startsWith(`${window.location.origin}/api/jugadores`) || url.includes('/api/jugadores')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 'jug-nuevo',
+                nombre: 'Martín',
+                apellido: 'López',
+                dni: '50111222',
+                fechaNacimiento: '2014-05-10',
+                escuelitaId: 'esc-1',
+                escuelitaNombre: 'Bosquecito',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (
+        url.endsWith('/api/etapas/etapa-1/parejas/par-1/reemplazar-jugador') &&
+        method === 'PATCH'
+      ) {
+        reemplazarBody = JSON.parse(String(init?.body || '{}'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'par-1',
+              etapaCategoriaId: 'ecat-1',
+              categoriaNombre: 'Sub-12',
+              tipoFormato: 'Competencia6Games',
+              jugador1Id: 'jug-nuevo',
+              jugador1Nombre: 'Martín López',
+              escuelita1Id: 'esc-1',
+              escuelita1Nombre: 'Bosquecito',
+              precioJugador1: 15000,
+              jugador2Id: 'jug-2',
+              jugador2Nombre: 'Lucas Pereyra',
+              escuelita2Id: 'esc-1',
+              escuelita2Nombre: 'Bosquecito',
+              precioJugador2: 15000,
+              zonaId: 'zona-a',
+              posicionEnZona: null,
+              createdAtUtc: '2026-12-01T12:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+
+      return Promise.reject(new Error(`URL inesperada: ${method} ${url}`))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/organizador/etapas/etapa-1']}>
+        <AuthProvider>
+          <Routes>
+            <Route
+              path="/organizador/etapas/:etapaId"
+              element={<OrganizadorEtapaPage />}
+            />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    const navOrganizador = await screen.findByRole('navigation', {
+      name: 'Organizador de etapa',
+    })
+    fireEvent.click(within(navOrganizador).getByRole('button', { name: /Zonas/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Zona A')).toBeInTheDocument()
+    })
+
+    // 1. Deshacer resultado del partido de zona
+    fireEvent.click(screen.getByRole('button', { name: /Deshacer resultado/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Deshacer resultado$/i }))
+    await waitFor(() => {
+      expect(partidoDeshecho).toBe(true)
+    })
+
+    // 2. Reemplazar jugador en pareja sin partidos jugados
+    fireEvent.click(screen.getByRole('button', { name: /Reemplazar jugador/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Martín López/i })).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Martín López/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar reemplazo/i }))
+
+    await waitFor(() => {
+      expect(reemplazarBody).toEqual({
+        jugadorSalienteId: 'jug-1',
+        jugadorEntranteId: 'jug-nuevo',
+      })
+    })
+    expect(
+      screen.getByText(/Jugador reemplazado correctamente en la pareja/i),
+    ).toBeInTheDocument()
+  })
 })

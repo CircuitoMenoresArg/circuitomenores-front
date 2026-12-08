@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { Check, Clock, Pencil, Trophy } from 'lucide-react'
+import { Check, Clock, Pencil, RotateCcw, Trophy } from 'lucide-react'
 import { ETIQUETA_ESTADO_PARTIDO, type EstadoPartido } from '../types/comunDto'
 import type { SetPartidoDto } from '../types/zonaDto'
 import {
@@ -37,6 +37,7 @@ export interface DraftEtiquetaCruce {
 interface CuadroLlavesBracketProps {
   partidos: PartidoBracketData[]
   onCargarResultado?: (partido: PartidoBracketData) => void
+  onDeshacerResultado?: (partido: PartidoBracketData) => void
   editandoEtiquetas?: boolean
   primeraInstancia?: string | null
   draftEtiquetas?: Record<string, DraftEtiquetaCruce>
@@ -95,12 +96,14 @@ function ValorSetCelda({
 function CajaCruceBracket({
   partido,
   onCargarResultado,
+  onDeshacerResultado,
   editandoEtiquetas,
   draft,
   onChangeEtiqueta,
 }: {
   partido: PartidoBracketData
   onCargarResultado?: (partido: PartidoBracketData) => void
+  onDeshacerResultado?: (partido: PartidoBracketData) => void
   editandoEtiquetas: boolean
   draft?: DraftEtiquetaCruce
   onChangeEtiqueta?: (partidoId: string, lado: 1 | 2, valor: string) => void
@@ -123,6 +126,12 @@ function CajaCruceBracket({
     !partido.esBye &&
     Boolean(partido.pareja1Id) &&
     Boolean(partido.pareja2Id)
+
+  const puedeDeshacer =
+    Boolean(onDeshacerResultado) &&
+    !editandoEtiquetas &&
+    !partido.esBye &&
+    partido.estado !== 'Programado'
 
   const etiquetaEstado = partido.esBye
     ? 'BYE'
@@ -165,6 +174,19 @@ function CajaCruceBracket({
             >
               {etiquetaEstado}
             </span>
+          )}
+
+          {puedeDeshacer && onDeshacerResultado && (
+            <button
+              type="button"
+              onClick={() => onDeshacerResultado(partido)}
+              aria-label={`Deshacer resultado cruce #${partido.ordenEnLlave ?? ''}`}
+              title="Deshacer resultado"
+              className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2 py-0.5 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Deshacer</span>
+            </button>
           )}
 
           {puedeCargar && onCargarResultado && (
@@ -298,6 +320,7 @@ function CajaCruceBracket({
 export function CuadroLlavesBracket({
   partidos,
   onCargarResultado,
+  onDeshacerResultado,
   editandoEtiquetas = false,
   primeraInstancia,
   draftEtiquetas,
@@ -410,6 +433,7 @@ export function CuadroLlavesBracket({
                                 <CajaCruceBracket
                                   partido={partido}
                                   onCargarResultado={onCargarResultado}
+                                  onDeshacerResultado={onDeshacerResultado}
                                   editandoEtiquetas={editandoEtiquetas && esPrimera}
                                   draft={draftEtiquetas?.[partido.id]}
                                   onChangeEtiqueta={onChangeEtiqueta}
@@ -466,6 +490,7 @@ export function CuadroLlavesBracket({
                         <CajaCruceBracket
                           partido={partido}
                           onCargarResultado={onCargarResultado}
+                          onDeshacerResultado={onDeshacerResultado}
                           editandoEtiquetas={editandoEtiquetas && esPrimera}
                           draft={draftEtiquetas?.[partido.id]}
                           onChangeEtiqueta={onChangeEtiqueta}

@@ -2,6 +2,7 @@ import { requestJson } from './clienteHttp'
 import type {
   CambiarEstadoUsuarioDto,
   CrearUsuarioDto,
+  ResetearPasswordUsuarioDto,
   UsuarioDto,
 } from '../types/usuarioDto'
 
@@ -21,6 +22,16 @@ export function cambiarEstadoUsuario(
   dto: CambiarEstadoUsuarioDto,
 ): Promise<UsuarioDto> {
   return requestJson<UsuarioDto>(`/api/usuarios/${usuarioId}/estado`, {
+    method: 'PATCH',
+    body: dto,
+  })
+}
+
+export function resetearPasswordUsuario(
+  usuarioId: string,
+  dto: ResetearPasswordUsuarioDto,
+): Promise<void> {
+  return requestJson<void>(`/api/usuarios/${usuarioId}/password`, {
     method: 'PATCH',
     body: dto,
   })

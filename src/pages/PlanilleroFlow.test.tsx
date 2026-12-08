@@ -243,4 +243,155 @@ describe('Flujo móvil de Planillero', () => {
       )
     })
   })
+
+  it('muestra instancia de llave en domingo con tablaZona=null y avisa ante 409 Conflict que lo corrija el organizador', async () => {
+    guardarSesionPlanillero({
+      accessToken: 'jwt-planillero-dom',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      etapaId: 'etapa-1',
+      etapaSedeId: 'sede-1',
+      etapaNombre: 'Etapa 1 · Quilmes',
+      nombreComplejo: 'Quilmes Padel',
+    })
+
+    let primerIntento = true
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+
+      if (url.endsWith('/api/planillero/partidos') && method === 'GET') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 'p-llave-1',
+                etapaCategoriaId: 'ecat-1',
+                categoriaNombre: 'D5',
+                tipoFormato: 'Escuelita4Games',
+                zonaId: null,
+                zonaNombre: null,
+                instanciaLlave: 'Semifinal',
+                pareja1Id: 'par-1',
+                pareja1Nombre: 'Mateo Gómez / Lucas Pereyra',
+                escuelita1Nombre: 'Quilmes',
+                pareja2Id: 'par-2',
+                pareja2Nombre: 'Sofía Díaz / Valentina Ruiz',
+                escuelita2Nombre: 'Lanús',
+                etapaSedeJornadaId: 'jor-dom',
+                fechaJornada: '2026-12-13',
+                numeroCancha: 1,
+                fechaHoraProgramada: '2026-12-13T10:00:00Z',
+                estado: 'Programado',
+                parejaGanadoraId: null,
+                observacion: null,
+                puedeEditar: true,
+                concurrencyToken: 'tok-dom-1',
+                sets: [],
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+
+      if (url.endsWith('/api/planillero/partidos/p-llave-1/resultado') && method === 'PUT') {
+        if (primerIntento) {
+          primerIntento = false
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                status: 409,
+                title: 'Conflicto',
+                detail: 'La ronda siguiente ya tiene resultado cargado.',
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+            ),
+          )
+        }
+
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              partido: {
+                id: 'p-llave-1',
+                etapaCategoriaId: 'ecat-1',
+                categoriaNombre: 'D5',
+                tipoFormato: 'Escuelita4Games',
+                zonaId: null,
+                zonaNombre: null,
+                instanciaLlave: 'Semifinal',
+                pareja1Id: 'par-1',
+                pareja1Nombre: 'Mateo Gómez / Lucas Pereyra',
+                escuelita1Nombre: 'Quilmes',
+                pareja2Id: 'par-2',
+                pareja2Nombre: 'Sofía Díaz / Valentina Ruiz',
+                escuelita2Nombre: 'Lanús',
+                etapaSedeJornadaId: 'jor-dom',
+                fechaJornada: '2026-12-13',
+                numeroCancha: 1,
+                fechaHoraProgramada: '2026-12-13T10:00:00Z',
+                estado: 'Finalizado',
+                parejaGanadoraId: 'par-1',
+                observacion: null,
+                puedeEditar: true,
+                concurrencyToken: 'tok-dom-2',
+                sets: [],
+              },
+              tablaZona: null,
+              llaveActualizada: {
+                etapaCategoriaId: 'ecat-1',
+                categoriaNombre: 'D5',
+                tipoFormato: 'Escuelita4Games',
+                estadoCategoria: 'LlavesGeneradas',
+                tamanoCuadro: 4,
+                cantidadByes: 0,
+                partidos: [],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+
+      return Promise.reject(new Error(`URL inesperada: ${method} ${url}`))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/planillero/sede-1/partidos']}>
+        <Routes>
+          <Route
+            path="/planillero/:etapaSedeId/partidos"
+            element={<PlanilleroPartidosPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Semifinal')).toBeInTheDocument()
+    })
+
+    // 1er intento: devuelve 409 y muestra aviso pidiendo corrección del organizador
+    fireEvent.click(screen.getByRole('button', { name: /Cargar resultado/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'W.O.' }))
+    fireEvent.click(screen.getByRole('button', { name: /Mateo Gómez/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Revisar y confirmar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y guardar/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/organizador/i)
+    })
+
+    // 2do intento: tablaZona = null + llaveActualizada != null funciona sin romper
+    fireEvent.click(screen.getByRole('button', { name: /Revisar y confirmar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y guardar/i }))
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Resultado guardado y cuadro de llave actualizado/i),
+      ).toBeInTheDocument()
+    })
+  })
 })

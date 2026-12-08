@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowRightLeft,
   ArrowUp,
   Lock,
   LockOpen,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Trophy,
   X,
 } from 'lucide-react'
-import { cargarResultadoOrganizador } from '../api/partidosApi'
+import { listarParejas } from '../api/parejasApi'
+import {
+  cargarResultadoOrganizador,
+  deshacerResultadoOrganizador,
+} from '../api/partidosApi'
 import {
   cerrarZona,
   generarZonas,
@@ -20,6 +26,7 @@ import {
 } from '../api/zonasApi'
 import { ETIQUETA_ESTADO_PARTIDO, type EstadoPartido } from '../types/comunDto'
 import type { EtapaCategoriaDto } from '../types/etapaDto'
+import type { ParejaDto } from '../types/parejaDto'
 import type { CargarResultadoPartidoDto } from '../types/planilleroDto'
 import type { PartidoZonaDto, SetPartidoDto, ZonaDetalleDto } from '../types/zonaDto'
 import { formatearFechaHora } from '../utils/formatoMoneda'
@@ -29,6 +36,7 @@ import {
   type PartidoEditableResultado,
 } from './CargarResultadoModal'
 import { ConfirmarModal } from './ConfirmarModal'
+import { ReemplazarJugadorModal } from './ReemplazarJugadorModal'
 import { TablaZonaCard } from './TablaZonaCard'
 
 interface OrganizadorZonasTabProps {
@@ -93,9 +101,16 @@ export function OrganizadorZonasTab({
   const [mapaParejaZona, setMapaParejaZona] = useState<Record<string, string>>({})
   const [guardandoReubicacion, setGuardandoReubicacion] = useState(false)
 
-  // Resultado partido
+  // Resultado partido y deshacer
   const [partidoAEditar, setPartidoAEditar] =
     useState<PartidoEditableResultado | null>(null)
+  const [partidoADeshacer, setPartidoADeshacer] = useState<PartidoZonaDto | null>(null)
+  const [deshaciendo, setDeshaciendo] = useState(false)
+
+  // Reemplazo de jugador
+  const [parejasReemplazables, setParejasReemplazables] = useState<ParejaDto[]>([])
+  const [modalReemplazarAbierto, setModalReemplazarAbierto] = useState(false)
+  const [cargandoReemplazo, setCargandoReemplazo] = useState(false)
 
   // Cierre / Desempate manual / Reapertura
   const [zonaACerrar, setZonaACerrar] = useState<ZonaDetalleDto | null>(null)
@@ -317,6 +332,57 @@ export function OrganizadorZonasTab({
     await cargarZonas(true)
   }
 
+  async function confirmarDeshacerPartido() {
+    if (!etapaId || !partidoADeshacer) return
+    setDeshaciendo(true)
+    setError(null)
+    setMensajeOk(null)
+    try {
+      await deshacerResultadoOrganizador(etapaId, partidoADeshacer.id, {
+        concurrencyToken: partidoADeshacer.concurrencyToken,
+      })
+      setPartidoADeshacer(null)
+      setMensajeOk('Resultado deshecho y tabla de zona recalculada.')
+      await cargarZonas(true)
+    } catch (err) {
+      setError(err)
+      setPartidoADeshacer(null)
+    } finally {
+      setDeshaciendo(false)
+    }
+  }
+
+  async function abrirModalReemplazar() {
+    if (!etapaId || !etapaCategoriaId) return
+    setCargandoReemplazo(true)
+    setError(null)
+    setMensajeOk(null)
+    try {
+      const lista = await listarParejas(etapaId, { etapaCategoriaId })
+      const parejasConPartidos = new Set<string>()
+      for (const z of zonas) {
+        for (const f of z.tabla.filas) {
+          if (f.pj > 0) parejasConPartidos.add(f.parejaId)
+        }
+      }
+      const sinJugar = lista.filter((p) => !parejasConPartidos.has(p.id))
+      if (sinJugar.length === 0) {
+        setError(
+          new Error(
+            'Todas las parejas de esta categoría ya disputaron al menos un partido.',
+          ),
+        )
+        return
+      }
+      setParejasReemplazables(sinJugar)
+      setModalReemplazarAbierto(true)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setCargandoReemplazo(false)
+    }
+  }
+
   if (categorias.length === 0) {
     return (
       <div className="rounded-2xl border border-borde bg-papel p-6 text-center text-sm text-tinta-suave">
@@ -431,6 +497,20 @@ export function OrganizadorZonasTab({
               >
                 <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Reubicar</span>
+              </button>
+            )}
+
+            {zonas.length > 0 && (
+              <button
+                type="button"
+                disabled={cargandoReemplazo}
+                onClick={() => void abrirModalReemplazar()}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-borde bg-crema px-3.5 py-2 text-xs font-bold text-bosque hover:bg-arena cursor-pointer disabled:opacity-50"
+              >
+                <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {cargandoReemplazo ? 'Cargando...' : 'Reemplazar jugador'}
+                </span>
               </button>
             )}
           </div>
@@ -647,18 +727,31 @@ export function OrganizadorZonasTab({
                           <span className="text-xs font-bold text-bosque tabular-nums">
                             {marcador || 'Sin resultado'}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => abrirResultadoPartido(zona, partido)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-papel px-2.5 py-1 text-xs font-bold text-bosque border border-borde hover:bg-lima cursor-pointer"
-                          >
-                            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>
-                              {partido.estado === 'Programado'
-                                ? 'Cargar'
-                                : 'Corregir'}
-                            </span>
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {partido.estado !== 'Programado' && (
+                              <button
+                                type="button"
+                                onClick={() => setPartidoADeshacer(partido)}
+                                aria-label={`Deshacer resultado ${nombreP1} vs ${nombreP2}`}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2.5 py-1 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Deshacer</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => abrirResultadoPartido(zona, partido)}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-papel px-2.5 py-1 text-xs font-bold text-bosque border border-borde hover:bg-lima cursor-pointer"
+                            >
+                              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {partido.estado === 'Programado'
+                                  ? 'Cargar'
+                                  : 'Corregir'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )
@@ -824,6 +917,29 @@ export function OrganizadorZonasTab({
           onCerrar={() => setPartidoAEditar(null)}
         />
       )}
+
+      <ConfirmarModal
+        abierto={Boolean(partidoADeshacer)}
+        titulo="Deshacer resultado del partido"
+        descripcion="El partido volverá a estado Programado y se recalculará la tabla de posiciones de la zona."
+        textoConfirmar="Deshacer resultado"
+        variante="peligro"
+        procesando={deshaciendo}
+        onConfirmar={() => void confirmarDeshacerPartido()}
+        onCancelar={() => setPartidoADeshacer(null)}
+      />
+
+      <ReemplazarJugadorModal
+        abierto={modalReemplazarAbierto}
+        etapaId={etapaId}
+        parejasDisponibles={parejasReemplazables}
+        onReemplazado={() => {
+          setModalReemplazarAbierto(false)
+          setMensajeOk('Jugador reemplazado correctamente en la pareja.')
+          void cargarZonas(true)
+        }}
+        onCerrar={() => setModalReemplazarAbierto(false)}
+      />
     </div>
   )
 }
