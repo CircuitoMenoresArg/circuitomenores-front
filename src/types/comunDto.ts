@@ -16,6 +16,12 @@ export type EstadoEtapa =
 export type TipoJornada = 'SabadoZonas' | 'DomingoLlaves'
 export type MetodoPago = 'Efectivo' | 'Transferencia'
 export type EstadoPartido = 'Programado' | 'Finalizado' | 'Walkover' | 'Retiro'
+export type InstanciaLlave =
+  | 'Dieciseisavos'
+  | 'Octavos'
+  | 'Cuartos'
+  | 'Semifinal'
+  | 'Final'
 
 export const RolUsuarioNum = {
   SuperAdmin: 1,
@@ -75,6 +81,22 @@ export const ETIQUETA_ESTADO_PARTIDO: Record<EstadoPartido, string> = {
   Finalizado: 'Finalizado',
   Walkover: 'W.O.',
   Retiro: 'Retiro',
+}
+
+export const ORDEN_INSTANCIA_LLAVE: Record<InstanciaLlave, number> = {
+  Dieciseisavos: 0,
+  Octavos: 1,
+  Cuartos: 2,
+  Semifinal: 3,
+  Final: 4,
+}
+
+export const ETIQUETA_INSTANCIA_LLAVE: Record<InstanciaLlave, string> = {
+  Dieciseisavos: 'Dieciseisavos',
+  Octavos: 'Octavos',
+  Cuartos: 'Cuartos',
+  Semifinal: 'Semifinal',
+  Final: 'Final',
 }
 
 export const TRANSICIONES_ESTADO_ETAPA: Record<EstadoEtapa, EstadoEtapa[]> = {

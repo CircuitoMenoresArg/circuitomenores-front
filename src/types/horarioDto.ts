@@ -6,6 +6,7 @@ export interface GenerarGrilladoDto {
   descansoTurnos?: number
   permitirSeguidos?: boolean
   reprogramarExistentes?: boolean
+  tipoJornada?: number
 }
 
 export interface TurnoGeneradoDto {
@@ -52,4 +53,6 @@ export interface PartidoHorarioDto {
   estado: EstadoPartido | string
   parejaGanadoraId: string | null
   concurrencyToken: string
+  instanciaLlave?: string | null
+  ordenEnLlave?: number | null
 }

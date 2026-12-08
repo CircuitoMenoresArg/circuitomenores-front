@@ -1,3 +1,10 @@
+import {
+  ETIQUETA_INSTANCIA_LLAVE,
+  ORDEN_INSTANCIA_LLAVE,
+  type InstanciaLlave,
+} from '../types/comunDto'
+import type { SetPartidoDto } from '../types/zonaDto'
+
 const formateadorArs = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
@@ -69,4 +76,64 @@ export function construirUrlPlanillero(sedeId: string): string {
 
 export function construirUrlWhatsApp(mensaje: string): string {
   return `https://wa.me/?text=${encodeURIComponent(mensaje)}`
+}
+
+export function formatearSets(sets: SetPartidoDto[]): string | null {
+  if (!sets || sets.length === 0) return null
+  return sets
+    .slice()
+    .sort((a, b) => a.numeroSet - b.numeroSet)
+    .map((s) => {
+      if (s.esSuperTiebreak && s.tiebreakPareja1 !== null && s.tiebreakPareja2 !== null) {
+        return `ST ${s.tiebreakPareja1}-${s.tiebreakPareja2}`
+      }
+      if (s.tiebreakPareja1 !== null && s.tiebreakPareja2 !== null) {
+        return `${s.gamesPareja1}-${s.gamesPareja2}(${Math.min(
+          s.tiebreakPareja1,
+          s.tiebreakPareja2,
+        )})`
+      }
+      return `${s.gamesPareja1}-${s.gamesPareja2}`
+    })
+    .join(' · ')
+}
+
+export function etiquetaInstancia(instancia: string | null | undefined): string {
+  if (!instancia) return ''
+  return ETIQUETA_INSTANCIA_LLAVE[instancia as InstanciaLlave] || instancia
+}
+
+export interface GrupoRondaLlave<T> {
+  instancia: string
+  etiqueta: string
+  partidos: T[]
+}
+
+export function agruparPartidosPorRonda<
+  T extends { instanciaLlave: string | null; ordenEnLlave: number | null },
+>(partidos: T[]): GrupoRondaLlave<T>[] {
+  const mapa = new Map<string, T[]>()
+  for (const partido of partidos) {
+    if (!partido.instanciaLlave) continue
+    const lista = mapa.get(partido.instanciaLlave)
+    if (lista) {
+      lista.push(partido)
+    } else {
+      mapa.set(partido.instanciaLlave, [partido])
+    }
+  }
+
+  return Array.from(mapa.entries())
+    .sort(([a], [b]) => {
+      const oa = ORDEN_INSTANCIA_LLAVE[a as InstanciaLlave] ?? 99
+      const ob = ORDEN_INSTANCIA_LLAVE[b as InstanciaLlave] ?? 99
+      return oa - ob
+    })
+    .map(([instancia, lista]) => ({
+      instancia,
+      etiqueta: etiquetaInstancia(instancia),
+      partidos: lista
+        .slice()
+        .sort((p1, p2) => (p1.ordenEnLlave ?? 0) - (p2.ordenEnLlave ?? 0)),
+    }))
 }

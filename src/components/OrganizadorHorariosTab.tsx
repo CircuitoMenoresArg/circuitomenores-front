@@ -8,19 +8,25 @@ import {
 import {
   ETIQUETA_ESTADO_PARTIDO,
   ETIQUETA_TIPO_JORNADA,
+  TipoJornadaNum,
   type EstadoPartido,
   type TipoJornada,
 } from '../types/comunDto'
 import type { EtapaCategoriaDto } from '../types/etapaDto'
 import type { GrilladoGeneradoDto, PartidoHorarioDto } from '../types/horarioDto'
 import type { SedeDto } from '../types/sedeDto'
-import { formatearFecha, formatearFechaHora } from '../utils/formatoMoneda'
+import {
+  etiquetaInstancia,
+  formatearFecha,
+  formatearFechaHora,
+} from '../utils/formatoMoneda'
 import { AlertaErrorBanner } from './AlertaErrorBanner'
 
 interface OrganizadorHorariosTabProps {
   etapaId: string
   categorias: EtapaCategoriaDto[]
   sedes: SedeDto[]
+  tipoJornadaInicial?: TipoJornada
 }
 
 function isoADateTimeLocal(iso: string | null): string {
@@ -35,6 +41,7 @@ export function OrganizadorHorariosTab({
   etapaId,
   categorias,
   sedes,
+  tipoJornadaInicial = 'SabadoZonas',
 }: OrganizadorHorariosTabProps) {
   const jornadasDisponibles = useMemo(
     () =>
@@ -48,9 +55,10 @@ export function OrganizadorHorariosTab({
     [sedes],
   )
 
+  const [tipoGrillado, setTipoGrillado] = useState<TipoJornada>(tipoJornadaInicial)
   const [jornadasSeleccionadas, setJornadasSeleccionadas] = useState<string[]>(() =>
     jornadasDisponibles
-      .filter((j) => j.tipoJornada === 'SabadoZonas')
+      .filter((j) => j.tipoJornada === tipoJornadaInicial)
       .map((j) => j.id),
   )
   const [categoriasSeleccionadas, setCategoriasSeleccionadas] = useState<string[]>([])
@@ -101,6 +109,21 @@ export function OrganizadorHorariosTab({
     return lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]
   }
 
+  function cambiarTipoGrillado(nuevoTipo: TipoJornada) {
+    setTipoGrillado(nuevoTipo)
+    setJornadasSeleccionadas(
+      jornadasDisponibles
+        .filter((j) => j.tipoJornada === nuevoTipo)
+        .map((j) => j.id),
+    )
+    setResultadoGrillado(null)
+  }
+
+  const jornadasPorTipo = useMemo(
+    () => jornadasDisponibles.filter((j) => j.tipoJornada === tipoGrillado),
+    [jornadasDisponibles, tipoGrillado],
+  )
+
   async function handleGenerarGrillado(e: FormEvent) {
     e.preventDefault()
     if (!etapaId) return
@@ -120,6 +143,7 @@ export function OrganizadorHorariosTab({
         descansoTurnos: Number(descansoTurnos),
         permitirSeguidos,
         reprogramarExistentes,
+        tipoJornada: TipoJornadaNum[tipoGrillado],
       })
       setResultadoGrillado(res)
       await cargarHorarios()
@@ -185,8 +209,8 @@ export function OrganizadorHorariosTab({
             Generador automático de grillado horario
           </h2>
           <p className="mt-1 text-xs text-tinta-suave">
-            Asigna sede, cancha y hora a los partidos de las zonas generadas para que
-            aparezcan en el celular del Planillero. Referencia de turnos en jornada: 40 min
+            Asigna sede, cancha y hora a los partidos de zonas (sábado) o llaves
+            (domingo) para que aparezcan en el celular del Planillero. Referencia: 40 min
             para D1–D5 y 60 min para Competencia.
           </p>
         </div>
@@ -200,38 +224,68 @@ export function OrganizadorHorariosTab({
           <form onSubmit={(e) => void handleGenerarGrillado(e)} className="space-y-4">
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-bosque">
+                Partidos y día a programar
+              </span>
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-borde bg-arena p-1">
+                {(['SabadoZonas', 'DomingoLlaves'] as TipoJornada[]).map((tipo) => (
+                  <button
+                    key={tipo}
+                    type="button"
+                    onClick={() => cambiarTipoGrillado(tipo)}
+                    className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      tipoGrillado === tipo
+                        ? 'bg-bosque text-lima'
+                        : 'text-bosque hover:bg-crema'
+                    }`}
+                  >
+                    {ETIQUETA_TIPO_JORNADA[tipo]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-bosque">
                 Jornadas habilitadas para asignar turnos
               </span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {jornadasDisponibles.map((j) => {
-                  const marcada = jornadasSeleccionadas.includes(j.id)
-                  return (
-                    <label
-                      key={j.id}
-                      className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
-                        marcada
-                          ? 'border-bosque bg-lima-suave text-bosque'
-                          : 'border-borde bg-crema text-tinta-suave'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={marcada}
-                        onChange={() =>
-                          setJornadasSeleccionadas((prev) => toggleItem(prev, j.id))
-                        }
-                        className="h-4 w-4 accent-bosque"
-                      />
-                      <span>
-                        {j.sedeNombre} ·{' '}
-                        {ETIQUETA_TIPO_JORNADA[j.tipoJornada as TipoJornada] ||
-                          j.tipoJornada}{' '}
-                        ({formatearFecha(j.fecha)})
-                      </span>
-                    </label>
-                  )
-                })}
-              </div>
+              {jornadasPorTipo.length === 0 ? (
+                <p className="rounded-xl border border-alerta/40 bg-alerta-suave px-3.5 py-2.5 text-xs font-semibold text-alerta">
+                  Todavía no creaste jornadas de tipo &ldquo;
+                  {ETIQUETA_TIPO_JORNADA[tipoGrillado]}&rdquo; en{' '}
+                  <strong>Sedes y PIN</strong>.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {jornadasPorTipo.map((j) => {
+                    const marcada = jornadasSeleccionadas.includes(j.id)
+                    return (
+                      <label
+                        key={j.id}
+                        className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                          marcada
+                            ? 'border-bosque bg-lima-suave text-bosque'
+                            : 'border-borde bg-crema text-tinta-suave'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={marcada}
+                          onChange={() =>
+                            setJornadasSeleccionadas((prev) => toggleItem(prev, j.id))
+                          }
+                          className="h-4 w-4 accent-bosque"
+                        />
+                        <span>
+                          {j.sedeNombre} ·{' '}
+                          {ETIQUETA_TIPO_JORNADA[j.tipoJornada as TipoJornada] ||
+                            j.tipoJornada}{' '}
+                          ({formatearFecha(j.fecha)})
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             {categorias.length > 0 && (
@@ -417,11 +471,16 @@ export function OrganizadorHorariosTab({
                     <span className="rounded-full bg-bosque px-2.5 py-0.5 font-bold text-lima">
                       {h.categoriaNombre}
                     </span>
-                    {h.zonaNombre && (
+                    {h.zonaNombre ? (
                       <span className="rounded-full bg-arena px-2.5 py-0.5 font-semibold text-bosque">
                         {h.zonaNombre}
                       </span>
-                    )}
+                    ) : h.instanciaLlave ? (
+                      <span className="rounded-full bg-cancha-suave px-2.5 py-0.5 font-semibold text-cancha">
+                        {etiquetaInstancia(h.instanciaLlave)}
+                        {h.ordenEnLlave ? ` #${h.ordenEnLlave}` : ''}
+                      </span>
+                    ) : null}
                     <span className="rounded-full bg-crema px-2.5 py-0.5 font-semibold text-tinta-suave">
                       {ETIQUETA_ESTADO_PARTIDO[h.estado as EstadoPartido] || h.estado}
                     </span>

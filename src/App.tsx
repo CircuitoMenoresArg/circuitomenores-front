@@ -1,10 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
-import { useAuth } from './auth/authContextBase'
 import { RutaProtegida } from './auth/RutaProtegida'
 import { AdminEscuelitasPage } from './pages/AdminEscuelitasPage'
 import { AdminEtapasPage } from './pages/AdminEtapasPage'
 import { AdminUsuariosPage } from './pages/AdminUsuariosPage'
+import { InicioPublicoPage } from './pages/InicioPublicoPage'
 import { LoginPage } from './pages/LoginPage'
 import { OrganizadorEtapaPage } from './pages/OrganizadorEtapaPage'
 import { PlanilleroLoginPage } from './pages/PlanilleroLoginPage'
@@ -14,42 +14,12 @@ import { ProfeEtapasPage } from './pages/ProfeEtapasPage'
 import { ProfeInscripcionPage } from './pages/ProfeInscripcionPage'
 import { ProfeJugadoresPage } from './pages/ProfeJugadoresPage'
 
-function RedireccionInicio() {
-  const { usuario, cargando, sesionExpirada } = useAuth()
-
-  if (cargando) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-crema px-4">
-        <div className="rounded-2xl border border-borde bg-papel px-6 py-5 text-center">
-          <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-bosque border-t-lima" />
-          <p className="text-sm font-medium text-bosque">Cargando circuito...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!usuario) {
-    return (
-      <Navigate
-        to={sesionExpirada ? '/login?motivo=sesion-expirada' : '/login'}
-        replace
-      />
-    )
-  }
-
-  return (
-    <Navigate
-      to={usuario.rol === 'SuperAdmin' ? '/admin/etapas' : '/profe/etapas'}
-      replace
-    />
-  )
-}
-
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="/" element={<InicioPublicoPage />} />
+      <Route path="/etapas/:etapaId" element={<InicioPublicoPage />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<RedireccionInicio />} />
 
       {/* Panel SuperAdmin */}
       <Route
