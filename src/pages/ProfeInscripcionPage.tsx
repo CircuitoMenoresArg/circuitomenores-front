@@ -11,6 +11,7 @@ import { ConfirmarModal } from '../components/ConfirmarModal'
 import { BadgeEstadoEtapa } from '../components/EstadoBadge'
 import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
 import { ParejaCard } from '../components/ParejaCard'
+import { ReemplazarJugadorModal } from '../components/ReemplazarJugadorModal'
 import { ETIQUETA_ESTADO_ETAPA, type EstadoEtapa } from '../types/comunDto'
 import type { EscuelitaDto } from '../types/escuelitaDto'
 import type { EtapaDetalleDto } from '../types/etapaDto'
@@ -48,6 +49,7 @@ export function ProfeInscripcionPage() {
   const [error, setError] = useState<unknown>(null)
   const [parejaABajar, setParejaABajar] = useState<ParejaDto | null>(null)
   const [eliminando, setEliminando] = useState(false)
+  const [parejaAReemplazar, setParejaAReemplazar] = useState<ParejaDto | null>(null)
 
   useEffect(() => {
     if (!etapaId) return
@@ -585,6 +587,13 @@ export function ProfeInscripcionPage() {
                       puedeEliminar
                       eliminando={eliminando}
                       onEliminar={setParejaABajar}
+                      puedeReemplazar={Boolean(
+                        etapa &&
+                          etapa.estado !== 'Finalizada' &&
+                          (usuario?.rol === 'SuperAdmin' ||
+                            etapa.organizadorId === usuario?.id),
+                      )}
+                      onReemplazar={setParejaAReemplazar}
                     />
                   ))}
                 </div>
@@ -607,6 +616,19 @@ export function ProfeInscripcionPage() {
         procesando={eliminando}
         onConfirmar={() => void confirmarBaja()}
         onCancelar={() => setParejaABajar(null)}
+      />
+
+      <ReemplazarJugadorModal
+        abierto={Boolean(parejaAReemplazar)}
+        etapaId={etapaId}
+        parejaInicial={parejaAReemplazar}
+        onReemplazado={(actualizada) => {
+          setParejas((prev) =>
+            prev.map((p) => (p.id === actualizada.id ? actualizada : p)),
+          )
+          setParejaAReemplazar(null)
+        }}
+        onCerrar={() => setParejaAReemplazar(null)}
       />
     </LayoutAppShell>
   )

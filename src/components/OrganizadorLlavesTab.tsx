@@ -8,6 +8,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react'
+import { ApiError } from '../api/clienteHttp'
 import {
   editarEtiquetasLlave,
   generarLlave,
@@ -16,7 +17,10 @@ import {
   resolverEtiquetasLlave,
 } from '../api/llavesApi'
 import { listarParejas } from '../api/parejasApi'
-import { cargarResultadoOrganizador } from '../api/partidosApi'
+import {
+  cargarResultadoOrganizador,
+  deshacerResultadoOrganizador,
+} from '../api/partidosApi'
 import type { EtapaCategoriaDto } from '../types/etapaDto'
 import type {
   AsignacionEtiquetaLlaveDto,
@@ -79,9 +83,22 @@ export function OrganizadorLlavesTab({
   const [promoviendo, setPromoviendo] = useState(false)
   const [errorPromocion, setErrorPromocion] = useState<unknown>(null)
 
-  // Carga/edición de resultado de partido
+  // Carga/edición y deshacer resultado de partido
   const [partidoAEditar, setPartidoAEditar] =
     useState<PartidoEditableResultado | null>(null)
+  const [partidoADeshacer, setPartidoADeshacer] =
+    useState<{ id: string; concurrencyToken: string } | null>(null)
+  const [cascadeDeshacer, setCascadeDeshacer] = useState<{
+    partidoId: string
+    concurrencyToken: string
+    detalle: string
+  } | null>(null)
+  const [cascadeEditar, setCascadeEditar] = useState<{
+    partidoId: string
+    dto: CargarResultadoPartidoDto
+    detalle: string
+  } | null>(null)
+  const [procesandoDeshacer, setProcesandoDeshacer] = useState(false)
 
   const categoriaActual = useMemo(
     () => categorias.find((c) => c.id === etapaCategoriaId) ?? null,
@@ -354,10 +371,118 @@ export function OrganizadorLlavesTab({
 
   async function handleGuardarResultado(dto: CargarResultadoPartidoDto) {
     if (!etapaId || !partidoAEditar) return
-    await cargarResultadoOrganizador(etapaId, partidoAEditar.id, dto)
-    setPartidoAEditar(null)
-    setMensajeOk('Resultado guardado y avance de llave actualizado.')
-    await cargarLlave()
+    try {
+      const res = await cargarResultadoOrganizador(etapaId, partidoAEditar.id, dto)
+      setPartidoAEditar(null)
+      setMensajeOk('Resultado guardado y avance de llave actualizado.')
+      if (res.llaveActualizada) {
+        setLlave(res.llaveActualizada)
+      } else {
+        await cargarLlave()
+      }
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        err.detail &&
+        /ronda|siguiente/i.test(err.detail)
+      ) {
+        const id = partidoAEditar.id
+        setPartidoAEditar(null)
+        setCascadeEditar({
+          partidoId: id,
+          dto,
+          detalle: err.detail,
+        })
+        return
+      }
+      throw err
+    }
+  }
+
+  async function confirmarCascadeEditar() {
+    if (!etapaId || !cascadeEditar) return
+    setProcesandoDeshacer(true)
+    setError(null)
+    try {
+      const res = await cargarResultadoOrganizador(etapaId, cascadeEditar.partidoId, {
+        ...cascadeEditar.dto,
+        forzarResetLlave: true,
+      })
+      setCascadeEditar(null)
+      setMensajeOk(
+        res.partidosReseteados && res.partidosReseteados.length > 0
+          ? `Resultado corregido y ${res.partidosReseteados.length} partido(s) siguiente(s) reseteado(s).`
+          : 'Resultado corregido y cuadro actualizado.',
+      )
+      if (res.llaveActualizada) {
+        setLlave(res.llaveActualizada)
+      } else {
+        await cargarLlave()
+      }
+    } catch (err) {
+      setError(err)
+      setCascadeEditar(null)
+    } finally {
+      setProcesandoDeshacer(false)
+    }
+  }
+
+  function solicitarDeshacerResultado(p: PartidoBracketData) {
+    if (!llave) return
+    const original = llave.partidos.find((item) => item.id === p.id)
+    if (!original) return
+    setError(null)
+    setMensajeOk(null)
+    setPartidoADeshacer({
+      id: original.id,
+      concurrencyToken: original.concurrencyToken,
+    })
+  }
+
+  async function confirmarDeshacer(forzarResetLlave: boolean) {
+    if (!etapaId) return
+    const objetivo = forzarResetLlave ? cascadeDeshacer : partidoADeshacer
+    if (!objetivo) return
+    const partidoId = 'partidoId' in objetivo ? objetivo.partidoId : objetivo.id
+
+    setProcesandoDeshacer(true)
+    setError(null)
+    try {
+      const res = await deshacerResultadoOrganizador(etapaId, partidoId, {
+        concurrencyToken: objetivo.concurrencyToken,
+        forzarResetLlave,
+      })
+      setPartidoADeshacer(null)
+      setCascadeDeshacer(null)
+      setMensajeOk(
+        res.partidosReseteados && res.partidosReseteados.length > 0
+          ? `Resultado deshecho y ${res.partidosReseteados.length} partido(s) siguiente(s) reseteado(s).`
+          : 'Resultado deshecho y cuadro de llave actualizado.',
+      )
+      if (res.llaveActualizada) {
+        setLlave(res.llaveActualizada)
+      } else {
+        await cargarLlave()
+      }
+    } catch (err) {
+      if (!forzarResetLlave && err instanceof ApiError && err.status === 409) {
+        setPartidoADeshacer(null)
+        setCascadeDeshacer({
+          partidoId,
+          concurrencyToken: objetivo.concurrencyToken,
+          detalle:
+            err.detail ||
+            'El partido siguiente en la llave ya tiene resultado cargado. Confirmá el reset en cascada para continuar.',
+        })
+      } else {
+        setPartidoADeshacer(null)
+        setCascadeDeshacer(null)
+        setError(err)
+      }
+    } finally {
+      setProcesandoDeshacer(false)
+    }
   }
 
   if (categorias.length === 0) {
@@ -580,6 +705,7 @@ export function OrganizadorLlavesTab({
           <CuadroLlavesBracket
             partidos={partidosEnriquecidos}
             onCargarResultado={abrirModalResultado}
+            onDeshacerResultado={solicitarDeshacerResultado}
             editandoEtiquetas={editandoEtiquetas}
             primeraInstancia={primeraInstancia}
             draftEtiquetas={draftEtiquetas}
@@ -605,6 +731,50 @@ export function OrganizadorLlavesTab({
         procesando={generando}
         onConfirmar={() => void ejecutarGenerarLlave(true)}
         onCancelar={() => setConfirmarRegenerarAbierto(false)}
+      />
+
+      {/* Confirmación inicial para deshacer resultado */}
+      <ConfirmarModal
+        abierto={Boolean(partidoADeshacer)}
+        titulo="Deshacer resultado del cruce"
+        descripcion="El partido volverá a estado Programado y se limpiará el ganador en la ronda siguiente."
+        textoConfirmar="Deshacer resultado"
+        variante="peligro"
+        procesando={procesandoDeshacer}
+        onConfirmar={() => void confirmarDeshacer(false)}
+        onCancelar={() => setPartidoADeshacer(null)}
+      />
+
+      {/* Confirmación en cascada ante 409 cuando hay rondas siguientes jugadas */}
+      <ConfirmarModal
+        abierto={Boolean(cascadeDeshacer)}
+        titulo="Confirmar reset en cascada"
+        descripcion={
+          cascadeDeshacer
+            ? `${cascadeDeshacer.detalle} Si continuás, se resetearán a Programado las rondas siguientes afectadas.`
+            : ''
+        }
+        textoConfirmar="Sí, deshacer y resetear rondas"
+        variante="peligro"
+        procesando={procesandoDeshacer}
+        onConfirmar={() => void confirmarDeshacer(true)}
+        onCancelar={() => setCascadeDeshacer(null)}
+      />
+
+      {/* Confirmación en cascada al editar un partido con ronda siguiente ya jugada */}
+      <ConfirmarModal
+        abierto={Boolean(cascadeEditar)}
+        titulo="Confirmar recálculo en cascada"
+        descripcion={
+          cascadeEditar
+            ? `${cascadeEditar.detalle} Si continuás, se resetearán las rondas siguientes afectadas.`
+            : ''
+        }
+        textoConfirmar="Sí, guardar y resetear rondas"
+        variante="peligro"
+        procesando={procesandoDeshacer}
+        onConfirmar={() => void confirmarCascadeEditar()}
+        onCancelar={() => setCascadeEditar(null)}
       />
 
       {/* Modal Promover Pareja a Categoría Superior */}

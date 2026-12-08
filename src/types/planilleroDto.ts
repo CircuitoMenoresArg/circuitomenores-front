@@ -1,4 +1,5 @@
 import type { EstadoPartido } from './comunDto'
+import type { LlaveDetalleDto } from './llaveDto'
 import type { PartidoZonaDto, SetPartidoDto, TablaZonaDto } from './zonaDto'
 
 export interface PlanilleroSedeInfoDto {
@@ -48,11 +49,14 @@ export interface CargarResultadoPartidoDto {
   sets?: SetPartidoInputDto[] | null
   observacion?: string | null
   concurrencyToken?: string | null
+  forzarResetLlave?: boolean
 }
 
 export interface ResultadoPartidoCargadoDto {
   partido: PartidoZonaDto
   tablaZona: TablaZonaDto | null
+  llaveActualizada?: LlaveDetalleDto | null
+  partidosReseteados?: string[] | null
 }
 
 export interface PartidoPlanilleroDto {
@@ -83,5 +87,6 @@ export interface PartidoPlanilleroDto {
 
 export interface ResultadoPlanilleroCargadoDto {
   partido: PartidoPlanilleroDto
-  tablaZona: TablaZonaDto
+  tablaZona: TablaZonaDto | null
+  llaveActualizada?: LlaveDetalleDto | null
 }

@@ -19,3 +19,7 @@ export interface CrearUsuarioDto {
 export interface CambiarEstadoUsuarioDto {
   activo: boolean
 }
+
+export interface ResetearPasswordUsuarioDto {
+  nuevoPassword: string
+}

@@ -1,7 +1,16 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Building2, CalendarDays, LogOut, ShieldCheck, Users } from 'lucide-react'
+import {
+  Building2,
+  CalendarDays,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Users,
+} from 'lucide-react'
+import { cambiarMiPassword } from '../api/authApi'
 import { useAuth } from '../auth/authContextBase'
+import { CambiarPasswordModal } from './CambiarPasswordModal'
 import { LogoMarca } from './LogoMarca'
 
 export interface MenuContextualItem {
@@ -40,6 +49,8 @@ export function LayoutAppShell({
 }) {
   const { usuario, cerrarSesion } = useAuth()
   const navigate = useNavigate()
+  const [modalPasswordAbierto, setModalPasswordAbierto] = useState(false)
+  const [mensajePasswordOk, setMensajePasswordOk] = useState<string | null>(null)
 
   const esSuperAdmin = usuario?.rol === 'SuperAdmin'
 
@@ -251,7 +262,7 @@ export function LayoutAppShell({
           )}
         </div>
 
-        <div className="shrink-0 space-y-3 border-t border-bosque-suave bg-bosque px-5 py-4">
+        <div className="shrink-0 space-y-2.5 border-t border-bosque-suave bg-bosque px-5 py-4">
           <div className="min-w-0">
             <span className="inline-block rounded-full bg-bosque-suave px-2.5 py-0.5 text-xs font-semibold text-lima">
               {usuario?.rol}
@@ -261,6 +272,17 @@ export function LayoutAppShell({
             </p>
             <p className="truncate text-xs text-arena/80">{usuario?.email}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMensajePasswordOk(null)
+              setModalPasswordAbierto(true)
+            }}
+            className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-bosque-suave px-3 py-1.5 text-xs font-semibold text-lima transition hover:bg-bosque-suave cursor-pointer"
+          >
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Cambiar contraseña</span>
+          </button>
           <button
             type="button"
             onClick={handleSalir}
@@ -288,15 +310,29 @@ export function LayoutAppShell({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleSalir}
-              aria-label="Cerrar sesión"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-borde bg-crema px-3 py-2 text-xs font-semibold text-bosque hover:bg-arena cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>Salir</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMensajePasswordOk(null)
+                  setModalPasswordAbierto(true)
+                }}
+                aria-label="Cambiar contraseña"
+                className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-borde bg-crema px-2.5 py-2 text-xs font-semibold text-bosque hover:bg-arena cursor-pointer"
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Clave</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSalir}
+                aria-label="Cerrar sesión"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-borde bg-crema px-3 py-2 text-xs font-semibold text-bosque hover:bg-arena cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>Salir</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -309,6 +345,15 @@ export function LayoutAppShell({
               <p className="mt-1 text-sm text-tinta-suave">{subtitulo}</p>
             )}
           </div>
+
+          {mensajePasswordOk && (
+            <div
+              role="status"
+              className="mb-4 rounded-xl border border-saldado/30 bg-saldado-suave px-4 py-2.5 text-sm font-semibold text-saldado"
+            >
+              {mensajePasswordOk}
+            </div>
+          )}
 
           {children}
         </main>
@@ -342,6 +387,16 @@ export function LayoutAppShell({
           ))}
         </div>
       </nav>
+
+      <CambiarPasswordModal
+        abierto={modalPasswordAbierto}
+        onGuardar={async (datos) => {
+          await cambiarMiPassword(datos)
+          setModalPasswordAbierto(false)
+          setMensajePasswordOk('Tu contraseña se actualizó correctamente.')
+        }}
+        onCerrar={() => setModalPasswordAbierto(false)}
+      />
     </div>
   )
 }

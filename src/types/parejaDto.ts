@@ -23,3 +23,8 @@ export interface InscribirParejaDto {
   jugador1Id: string
   jugador2Id: string
 }
+
+export interface ReemplazarJugadorParejaDto {
+  jugadorSalienteId: string
+  jugadorEntranteId: string
+}
