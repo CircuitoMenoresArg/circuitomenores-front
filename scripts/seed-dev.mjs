@@ -124,16 +124,25 @@ async function apiFetch(path, { method = 'GET', token, body } = {}) {
   return parsed
 }
 
-function obtenerProximoSabadoIso() {
+function formatearFechaIso(fecha) {
+  const y = fecha.getFullYear()
+  const m = String(fecha.getMonth() + 1).padStart(2, '0')
+  const d = String(fecha.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function obtenerProximoFinDeSemanaIso() {
   const hoy = new Date()
   const dia = hoy.getDay()
   const diasHastaSabado = (6 - dia + 7) % 7 || 7
   const sabado = new Date(hoy)
   sabado.setDate(hoy.getDate() + diasHastaSabado)
-  const y = sabado.getFullYear()
-  const m = String(sabado.getMonth() + 1).padStart(2, '0')
-  const d = String(sabado.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  const domingo = new Date(sabado)
+  domingo.setDate(sabado.getDate() + 1)
+  return {
+    sabadoIso: formatearFechaIso(sabado),
+    domingoIso: formatearFechaIso(domingo),
+  }
 }
 
 async function main() {
@@ -414,10 +423,16 @@ async function main() {
     sedes.push(sedePrincipal)
   }
 
+  const { sabadoIso, domingoIso } = obtenerProximoFinDeSemanaIso()
   const tieneJornadaSabado = sedePrincipal.jornadas.some(
     (j) => j.tipoJornada === 'SabadoZonas',
   )
-  let jornadaCreada = false
+  const tieneJornadaDomingo = sedePrincipal.jornadas.some(
+    (j) => j.tipoJornada === 'DomingoLlaves',
+  )
+  let jornadaSabadoCreada = false
+  let jornadaDomingoCreada = false
+
   if (!tieneJornadaSabado) {
     await apiFetch(
       `/api/etapas/${etapa.id}/sedes/${sedePrincipal.id}/jornadas`,
@@ -425,7 +440,7 @@ async function main() {
         method: 'POST',
         token,
         body: {
-          fecha: obtenerProximoSabadoIso(),
+          fecha: sabadoIso,
           tipoJornada: 1,
           cantidadCanchas: 4,
           horaInicio: '09:00:00',
@@ -435,7 +450,27 @@ async function main() {
         },
       },
     )
-    jornadaCreada = true
+    jornadaSabadoCreada = true
+  }
+
+  if (!tieneJornadaDomingo) {
+    await apiFetch(
+      `/api/etapas/${etapa.id}/sedes/${sedePrincipal.id}/jornadas`,
+      {
+        method: 'POST',
+        token,
+        body: {
+          fecha: domingoIso,
+          tipoJornada: 2,
+          cantidadCanchas: 4,
+          horaInicio: '09:00:00',
+          horaInicioBreak: '13:00:00',
+          horaFinBreak: '14:00:00',
+          duracionTurnoMinutos: 60,
+        },
+      },
+    )
+    jornadaDomingoCreada = true
   }
 
   console.log('\n==================== RESUMEN SEED ====================')
@@ -453,7 +488,9 @@ async function main() {
     const count = parejasActuales.filter((p) => p.etapaCategoriaId === catCompetencia.id).length
     console.log(`  - ${catCompetencia.categoriaNombre} (6G): ${count} parejas`)
   }
-  console.log(`Sede planillero:        ${sedePrincipal.nombreComplejo}${jornadaCreada ? ' (+ jornada sábado creada)' : ''}`)
+  console.log(
+    `Sede planillero:        ${sedePrincipal.nombreComplejo}${jornadaSabadoCreada ? ' (+ jornada sábado)' : ''}${jornadaDomingoCreada ? ' (+ jornada domingo)' : ''}`,
+  )
   console.log(`URL Planillero:         ${WEB_URL}/planillero/${sedePrincipal.id}`)
   if (pinGenerado) {
     console.log(`PIN Planillero (único): ${pinGenerado}`)

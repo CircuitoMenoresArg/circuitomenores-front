@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LockKeyhole } from 'lucide-react'
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
@@ -132,9 +132,17 @@ export function LoginPage() {
           </form>
         </div>
 
-        <p className="text-center text-xs text-tinta-suave">
-          Lectura de alto contraste optimizada para uso en cancha.
-        </p>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Link
+            to="/"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-borde bg-papel px-4 py-2 text-xs font-bold text-bosque hover:bg-arena"
+          >
+            ← Ver torneo público en vivo
+          </Link>
+          <p className="text-xs text-tinta-suave">
+            Lectura de alto contraste optimizada para uso en cancha.
+          </p>
+        </div>
       </div>
     </div>
   )

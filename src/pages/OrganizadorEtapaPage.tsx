@@ -15,6 +15,7 @@ import {
   Receipt,
   Settings,
   Trash2,
+  Trophy,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -44,6 +45,7 @@ import { ConfirmarModal } from '../components/ConfirmarModal'
 import { BadgeEstadoEtapa, BadgeSaldo } from '../components/EstadoBadge'
 import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
 import { OrganizadorHorariosTab } from '../components/OrganizadorHorariosTab'
+import { OrganizadorLlavesTab } from '../components/OrganizadorLlavesTab'
 import { OrganizadorZonasTab } from '../components/OrganizadorZonasTab'
 import { PagoMixtoModal } from '../components/PagoMixtoModal'
 import { PinUnicoModal } from '../components/PinUnicoModal'
@@ -72,13 +74,21 @@ import {
   formatearHora,
 } from '../utils/formatoMoneda'
 
-type TabOrganizador = 'configuracion' | 'sedes' | 'zonas' | 'horarios' | 'caja'
+type TabOrganizador =
+  | 'configuracion'
+  | 'sedes'
+  | 'zonas'
+  | 'horarios'
+  | 'llaves'
+  | 'caja'
 
 export function OrganizadorEtapaPage() {
   const { etapaId = '' } = useParams()
   const { usuario } = useAuth()
 
   const [tab, setTab] = useState<TabOrganizador>('configuracion')
+  const [tipoJornadaHorarios, setTipoJornadaHorarios] =
+    useState<TipoJornada>('SabadoZonas')
   const [etapa, setEtapa] = useState<EtapaDetalleDto | null>(null)
   const [sedes, setSedes] = useState<SedeDto[]>([])
   const [resumen, setResumen] = useState<ResumenFinanzasEtapaDto | null>(null)
@@ -533,6 +543,13 @@ export function OrganizadorEtapaPage() {
           onClick: () => setTab('horarios'),
         },
         {
+          id: 'llaves',
+          etiqueta: 'Llaves',
+          icono: <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          activo: tab === 'llaves',
+          onClick: () => setTab('llaves'),
+        },
+        {
           id: 'caja',
           etiqueta: 'Caja',
           icono: <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />,
@@ -612,7 +629,7 @@ export function OrganizadorEtapaPage() {
             <div
               role="tablist"
               aria-label="Secciones del panel organizador"
-              className="flex gap-1.5 overflow-x-auto rounded-2xl border border-borde bg-arena p-1.5 sm:grid sm:grid-cols-5 md:hidden"
+              className="flex gap-1.5 overflow-x-auto rounded-2xl border border-borde bg-arena p-1.5 sm:grid sm:grid-cols-6 md:hidden"
             >
               <button
                 type="button"
@@ -672,6 +689,21 @@ export function OrganizadorEtapaPage() {
               >
                 <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Horarios</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'llaves'}
+                onClick={() => setTab('llaves')}
+                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-2 sm:text-sm ${
+                  tab === 'llaves'
+                    ? 'bg-bosque text-lima'
+                    : 'text-tinta-suave hover:text-bosque'
+                }`}
+              >
+                <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Llaves</span>
               </button>
 
               <button
@@ -1211,9 +1243,23 @@ export function OrganizadorEtapaPage() {
             {/* TAB HORARIOS */}
             {tab === 'horarios' && (
               <OrganizadorHorariosTab
+                key={tipoJornadaHorarios}
                 etapaId={etapaId}
                 categorias={etapa.categorias}
                 sedes={sedes}
+                tipoJornadaInicial={tipoJornadaHorarios}
+              />
+            )}
+
+            {/* TAB LLAVES */}
+            {tab === 'llaves' && (
+              <OrganizadorLlavesTab
+                etapaId={etapaId}
+                categorias={etapa.categorias}
+                onIrAHorariosDomingo={() => {
+                  setTipoJornadaHorarios('DomingoLlaves')
+                  setTab('horarios')
+                }}
               />
             )}
 

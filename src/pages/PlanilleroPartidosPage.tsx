@@ -22,7 +22,11 @@ import type {
   PartidoPlanilleroDto,
 } from '../types/planilleroDto'
 import type { SetPartidoDto } from '../types/zonaDto'
-import { formatearFecha, formatearFechaHora } from '../utils/formatoMoneda'
+import {
+  etiquetaInstancia,
+  formatearFecha,
+  formatearFechaHora,
+} from '../utils/formatoMoneda'
 
 type FiltroEstado = 'Todos' | 'Pendientes' | 'Jugados'
 
@@ -167,7 +171,7 @@ export function PlanilleroPartidosPage() {
     setPartidos((prev) =>
       prev.map((p) => (p.id === res.partido.id ? res.partido : p)),
     )
-    setMensajeOk('Resultado guardado y tabla de zona actualizada.')
+    setMensajeOk('Resultado guardado y tabla/cuadro actualizado.')
     void cargarPartidos(true)
   }
 
@@ -349,11 +353,15 @@ export function PlanilleroPartidosPage() {
                         {partido.categoriaNombre} ·{' '}
                         {esEscuelita ? '4 Games' : '6 Games'}
                       </span>
-                      {partido.zonaNombre && (
+                      {partido.zonaNombre ? (
                         <span className="rounded-full bg-crema px-2.5 py-0.5 font-semibold text-tinta-suave">
                           {partido.zonaNombre}
                         </span>
-                      )}
+                      ) : partido.instanciaLlave ? (
+                        <span className="rounded-full bg-cancha-suave px-2.5 py-0.5 font-semibold text-cancha">
+                          {etiquetaInstancia(partido.instanciaLlave)}
+                        </span>
+                      ) : null}
                     </div>
 
                     <span className="text-xs font-bold text-tinta-suave tabular-nums">

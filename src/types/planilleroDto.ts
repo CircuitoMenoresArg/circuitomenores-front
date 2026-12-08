@@ -62,6 +62,7 @@ export interface PartidoPlanilleroDto {
   tipoFormato: string
   zonaId: string | null
   zonaNombre: string | null
+  instanciaLlave?: string | null
   pareja1Id: string | null
   pareja1Nombre: string | null
   escuelita1Nombre: string | null
