@@ -136,4 +136,38 @@ describe('LoginPage', () => {
       expect(screen.getByText('Panel SuperAdmin Destino')).toBeInTheDocument()
     })
   })
+
+  it('muestra aviso 429 ante rate limit en POST /api/auth/login', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 429,
+          title: 'Demasiados intentos',
+          detail:
+            'Superaste el límite de intentos permitidos. Esperá un momento antes de volver a intentar.',
+        }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLogin()
+
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), {
+      target: { value: 'profe@club.ar' },
+    })
+    fireEvent.change(screen.getByLabelText(/Contraseña/i), {
+      target: { value: 'clave-mala' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Ingresar al Circuito/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Superaste el límite de intentos permitidos/i,
+      )
+    })
+  })
 })

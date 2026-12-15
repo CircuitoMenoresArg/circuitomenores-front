@@ -92,6 +92,17 @@ export function construirUrlWhatsApp(mensaje: string): string {
   return `https://wa.me/?text=${encodeURIComponent(mensaje)}`
 }
 
+export function construirUrlGoogleMaps(
+  nombreComplejo?: string | null,
+  direccion?: string | null,
+): string {
+  const consulta = [nombreComplejo, direccion]
+    .map((v) => v?.trim())
+    .filter(Boolean)
+    .join(', ')
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}`
+}
+
 export function formatearSets(sets: SetPartidoDto[]): string | null {
   if (!sets || sets.length === 0) return null
   return sets

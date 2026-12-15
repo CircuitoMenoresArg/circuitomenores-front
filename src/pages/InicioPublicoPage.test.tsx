@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../auth/AuthContext'
+import { ToastProvider } from '../components/ToastProvider'
 import type { EventoActualizacionCategoriaDto } from '../types/publicDto'
 import { InicioPublicoPage } from './InicioPublicoPage'
 
@@ -437,8 +438,178 @@ describe('InicioPublicoPage (Vista Pública y Tiempo Real SignalR)', () => {
       expect(screen.getByRole('heading', { name: 'Campeón' })).toBeInTheDocument()
     })
 
-    // Cambiar a Cronograma
+    // Cambiar a Cronograma y verificar link de Google Maps ("Cómo llegar")
     fireEvent.click(screen.getByRole('tab', { name: /Cronograma/i }))
     expect(screen.getByText(/Av\. Calchaquí 3400/i)).toBeInTheDocument()
+    const linksMaps = screen.getAllByRole('link', { name: /Cómo llegar/i })
+    expect(linksMaps[0]).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://www.google.com/maps/search/?api=1&query='),
+    )
+  })
+
+  it('abre directamente categoría y pestaña por deep-link (?cat=...&tab=...), copia enlace con toast y muestra Maps en llaves', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    })
+
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/api/public/etapas')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 'etapa-1',
+                nombre: 'Etapa 1 · Quilmes Open',
+                anio: 2026,
+                numeroEtapa: 1,
+                estado: 'EnCurso',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.endsWith('/api/public/etapas/etapa-1')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'etapa-1',
+              nombre: 'Etapa 1 · Quilmes Open',
+              anio: 2026,
+              numeroEtapa: 1,
+              estado: 'EnCurso',
+              categorias: [
+                {
+                  id: 'ecat-1',
+                  categoriaId: 'cat-1',
+                  nombre: 'D5',
+                  tipoFormato: 'Escuelita4Games',
+                  orden: 1,
+                  cantidadZonas: 1,
+                  estado: 'LlavesGeneradas',
+                },
+                {
+                  id: 'ecat-2',
+                  categoriaId: 'cat-2',
+                  nombre: 'Sub-14',
+                  tipoFormato: 'Competencia6Games',
+                  orden: 6,
+                  cantidadZonas: 1,
+                  estado: 'LlavesGeneradas',
+                },
+              ],
+              sedes: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.includes('/zonas')) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url.includes('/llaves')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              etapaCategoriaId: 'ecat-2',
+              categoriaNombre: 'Sub-14',
+              tipoFormato: 'Competencia6Games',
+              estadoCategoria: 'LlavesGeneradas',
+              tamanoCuadro: 2,
+              cantidadByes: 0,
+              partidos: [
+                {
+                  id: 'p-fin',
+                  etapaCategoriaId: 'ecat-2',
+                  categoriaNombre: 'Sub-14',
+                  tipoFormato: 'Competencia6Games',
+                  zonaId: null,
+                  zonaNombre: null,
+                  instanciaLlave: 'Final',
+                  ordenEnLlave: 1,
+                  etiquetaOrigen1: '[1° Zona A]',
+                  etiquetaOrigen2: '[1° Zona B]',
+                  esBye: false,
+                  partidoSiguienteId: null,
+                  slotSiguiente: null,
+                  pareja1Id: 'par-1',
+                  pareja1Nombre: 'Mateo Gómez / Lucas Pereyra',
+                  escuelita1Nombre: 'Quilmes',
+                  pareja2Id: 'par-2',
+                  pareja2Nombre: 'Sofía Díaz / Valentina Ruiz',
+                  escuelita2Nombre: 'Lanús',
+                  etapaSedeId: 'sede-1',
+                  sedeNombre: 'Quilmes Padel',
+                  sedeDireccion: 'Av. Calchaquí 3400',
+                  fechaJornada: '2026-12-13',
+                  numeroCancha: 1,
+                  fechaHoraProgramada: '2026-12-13T15:00:00Z',
+                  estado: 'Programado',
+                  parejaGanadoraId: null,
+                  sets: [],
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      if (url.includes('/horarios')) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/etapas/etapa-1?cat=ecat-2&tab=llaves']}>
+        <AuthProvider>
+          <ToastProvider>
+            <Routes>
+              <Route path="/etapas/:etapaId" element={<InicioPublicoPage />} />
+            </Routes>
+          </ToastProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Categoría')).toHaveValue('ecat-2')
+      expect(screen.getByRole('tab', { name: /Llaves/i })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      expect(screen.getByText('Sub-14 · Cuadro de 2')).toBeInTheDocument()
+    })
+
+    // Link de Google Maps en tabla "Partidos de las llaves"
+    const linkMapsLlaves = screen.getByRole('link', { name: /Cómo llegar/i })
+    expect(linkMapsLlaves).toHaveAttribute(
+      'href',
+      expect.stringContaining('Quilmes%20Padel'),
+    )
+
+    // Copiar link dispara portapapeles con query params y toast
+    fireEvent.click(screen.getByRole('button', { name: /Copiar link/i }))
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(
+        expect.stringContaining('/etapas/etapa-1?cat=ecat-2&tab=llaves'),
+      )
+      expect(screen.getByText('Enlace copiado para compartir')).toBeInTheDocument()
+    })
   })
 })

@@ -1,9 +1,18 @@
 import { useMemo, useRef } from 'react'
-import { Check, Clock, MapPin, Pencil, RotateCcw, Trophy } from 'lucide-react'
+import {
+  Check,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Pencil,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react'
 import { ETIQUETA_ESTADO_PARTIDO, type EstadoPartido } from '../types/comunDto'
 import type { SetPartidoDto } from '../types/zonaDto'
 import {
   agruparPartidosPorRonda,
+  construirUrlGoogleMaps,
   etiquetaInstancia,
   formatearDiaHoraCorto,
 } from '../utils/formatoMoneda'
@@ -627,7 +636,7 @@ export function CuadroLlavesBracket({
                       </td>
                       <td className="px-4 py-2.5">
                         {p.sedeNombre ? (
-                          <div>
+                          <div className="space-y-0.5">
                             <span className="font-semibold text-bosque">
                               {p.sedeNombre}
                             </span>
@@ -636,6 +645,15 @@ export function CuadroLlavesBracket({
                                 {p.sedeDireccion}
                               </span>
                             )}
+                            <a
+                              href={construirUrlGoogleMaps(p.sedeNombre, p.sedeDireccion)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-cancha hover:underline"
+                            >
+                              <span>Cómo llegar</span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
                           </div>
                         ) : (
                           <span className="text-tinta-suave">A confirmar</span>

@@ -17,6 +17,8 @@ import {
   type PartidoEditableResultado,
 } from '../components/CargarResultadoModal'
 import { LogoMarca } from '../components/LogoMarca'
+import { SkeletonListaTarjetas } from '../components/SkeletonBloques'
+import { useToast } from '../components/toastContextBase'
 import { ETIQUETA_ESTADO_PARTIDO, type EstadoPartido } from '../types/comunDto'
 import type {
   CargarResultadoPartidoDto,
@@ -52,6 +54,7 @@ function formatearSets(sets: SetPartidoDto[]): string {
 export function PlanilleroPartidosPage() {
   const { etapaSedeId = '' } = useParams()
   const navigate = useNavigate()
+  const { mostrarToast } = useToast()
 
   const [sesion] = useState(() => obtenerSesionPlanillero())
   const [partidos, setPartidos] = useState<PartidoPlanilleroDto[]>([])
@@ -175,11 +178,11 @@ export function PlanilleroPartidosPage() {
       setPartidos((prev) =>
         prev.map((p) => (p.id === res.partido.id ? res.partido : p)),
       )
-      setMensajeOk(
-        res.llaveActualizada
-          ? 'Resultado guardado y cuadro de llave actualizado.'
-          : 'Resultado guardado y tabla de zona actualizada.',
-      )
+      const msg = res.llaveActualizada
+        ? 'Resultado guardado y cuadro de llave actualizado.'
+        : 'Resultado guardado y tabla de zona actualizada.'
+      setMensajeOk(msg)
+      mostrarToast(msg)
       void cargarPartidos(true)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -338,7 +341,7 @@ export function PlanilleroPartidosPage() {
         </section>
 
         {cargando ? (
-          <p className="text-sm text-tinta-suave">Cargando partidos del complejo...</p>
+          <SkeletonListaTarjetas />
         ) : partidosFiltrados.length === 0 ? (
           <div className="rounded-2xl border border-borde bg-papel p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-bosque">

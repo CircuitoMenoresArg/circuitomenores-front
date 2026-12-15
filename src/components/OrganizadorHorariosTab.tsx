@@ -26,6 +26,7 @@ import {
 } from '../utils/asignacionHorarios'
 import { etiquetaInstancia, formatearFecha, formatearHora } from '../utils/formatoMoneda'
 import { AlertaErrorBanner } from './AlertaErrorBanner'
+import { useToast } from './toastContextBase'
 
 interface OrganizadorHorariosTabProps {
   etapaId: string
@@ -60,6 +61,7 @@ export function OrganizadorHorariosTab({
   tipoJornadaInicial = 'SabadoZonas',
   onIrASedes,
 }: OrganizadorHorariosTabProps) {
+  const { mostrarToast } = useToast()
   const jornadasDisponibles = useMemo<JornadaDisponible[]>(
     () =>
       sedes.flatMap((s) =>
@@ -275,9 +277,9 @@ export function OrganizadorHorariosTab({
           tipoJornada: TipoJornadaNum[diaActivo],
         })
         await cargarHorarios()
-        setMensajeOk(
-          `Horarios asignados: ${res.totalAsignados} partidos en ${jornadaBloqueSeleccionada.sedeNombre}.`,
-        )
+        const msgOk = `Horarios asignados: ${res.totalAsignados} partidos en ${jornadaBloqueSeleccionada.sedeNombre}.`
+        setMensajeOk(msgOk)
+        mostrarToast(msgOk)
         if (res.sinAsignar.length > 0) {
           setAvisoParcial(
             `Quedaron ${res.sinAsignar.length} partidos sin lugar en esta jornada. Probá otra sede o agregá turnos.`,
@@ -341,9 +343,9 @@ export function OrganizadorHorariosTab({
       }
 
       await cargarHorarios()
-      setMensajeOk(
-        `Horarios asignados: ${asignaciones.length} partidos en ${jornadaBloqueSeleccionada.sedeNombre} desde las ${horaDesdeEfectiva}.`,
-      )
+      const msgOk = `Horarios asignados: ${asignaciones.length} partidos en ${jornadaBloqueSeleccionada.sedeNombre} desde las ${horaDesdeEfectiva}.`
+      setMensajeOk(msgOk)
+      mostrarToast(msgOk)
       if (sinLugar.length > 0) {
         setAvisoParcial(
           `Quedaron ${sinLugar.length} partidos sin turno disponible desde ese horario.`,
@@ -428,7 +430,9 @@ export function OrganizadorHorariosTab({
       )
       setPartidoEditando(null)
       await cargarHorarios()
-      setMensajeOk(`Horario actualizado: ${jornada.sedeNombre} · ${horaManual}.`)
+      const msgOk = `Horario actualizado: ${jornada.sedeNombre} · ${horaManual}.`
+      setMensajeOk(msgOk)
+      mostrarToast(msgOk)
     } catch (err) {
       setError(err)
     } finally {
