@@ -48,6 +48,7 @@ import { OrganizadorHorariosTab } from '../components/OrganizadorHorariosTab'
 import { OrganizadorLlavesTab } from '../components/OrganizadorLlavesTab'
 import { OrganizadorZonasTab } from '../components/OrganizadorZonasTab'
 import { PagoMixtoModal } from '../components/PagoMixtoModal'
+import { useToast } from '../components/toastContextBase'
 import { PinUnicoModal } from '../components/PinUnicoModal'
 import { QrPlanilleroModal } from '../components/QrPlanilleroModal'
 import {
@@ -85,6 +86,7 @@ type TabOrganizador =
 export function OrganizadorEtapaPage() {
   const { etapaId = '' } = useParams()
   const { usuario } = useAuth()
+  const { mostrarToast } = useToast()
 
   const [tab, setTab] = useState<TabOrganizador>('configuracion')
   const [tipoJornadaHorarios, setTipoJornadaHorarios] =
@@ -228,6 +230,7 @@ export function OrganizadorEtapaPage() {
       })
       setEtapa((prev) => (prev ? { ...prev, ...actualizada } : prev))
       setMensajeOk('Precios actualizados correctamente.')
+      mostrarToast('Precios actualizados correctamente.')
     } catch (err) {
       setError(err)
     } finally {
@@ -245,9 +248,9 @@ export function OrganizadorEtapaPage() {
         estado: EstadoEtapaNum[estadoPendiente],
       })
       setEtapa((prev) => (prev ? { ...prev, ...actualizada } : prev))
-      setMensajeOk(
-        `Estado actualizado a "${ETIQUETA_ESTADO_ETAPA[estadoPendiente]}".`,
-      )
+      const msg = `Estado actualizado a "${ETIQUETA_ESTADO_ETAPA[estadoPendiente]}".`
+      setMensajeOk(msg)
+      mostrarToast(msg)
       setEstadoPendiente(null)
     } catch (err) {
       setError(err)

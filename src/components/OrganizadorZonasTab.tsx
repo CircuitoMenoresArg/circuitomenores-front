@@ -31,6 +31,7 @@ import type { CargarResultadoPartidoDto } from '../types/planilleroDto'
 import type { PartidoZonaDto, SetPartidoDto, ZonaDetalleDto } from '../types/zonaDto'
 import { formatearFechaHora } from '../utils/formatoMoneda'
 import { AlertaErrorBanner } from './AlertaErrorBanner'
+import { useToast } from './toastContextBase'
 import {
   CargarResultadoModal,
   type PartidoEditableResultado,
@@ -82,6 +83,7 @@ export function OrganizadorZonasTab({
   etapaId,
   categorias,
 }: OrganizadorZonasTabProps) {
+  const { mostrarToast } = useToast()
   const [etapaCategoriaId, setEtapaCategoriaId] = useState<string>(
     () => categorias[0]?.id || '',
   )
@@ -177,7 +179,9 @@ export function OrganizadorZonasTab({
       setZonas(generadas)
       setConfirmarRegenerar(false)
       setEditandoReubicacion(false)
-      setMensajeOk(`Zonas generadas para ${categoriaActiva?.categoriaNombre || 'la categoría'}.`)
+      const msg = `Zonas generadas para ${categoriaActiva?.categoriaNombre || 'la categoría'}.`
+      setMensajeOk(msg)
+      mostrarToast(msg)
     } catch (err) {
       setError(err)
       setConfirmarRegenerar(false)
@@ -228,6 +232,7 @@ export function OrganizadorZonasTab({
       setZonas(actualizadas)
       setEditandoReubicacion(false)
       setMensajeOk('Parejas reubicadas y fixture actualizado.')
+      mostrarToast('Parejas reubicadas y fixture actualizado.')
     } catch (err) {
       setError(err)
     } finally {
@@ -276,7 +281,9 @@ export function OrganizadorZonasTab({
         prev.map((z) => (z.id === actualizada.id ? actualizada : z)),
       )
       setZonaACerrar(null)
-      setMensajeOk(`Zona "${actualizada.nombre}" cerrada correctamente.`)
+      const msg = `Zona "${actualizada.nombre}" cerrada correctamente.`
+      setMensajeOk(msg)
+      mostrarToast(msg)
     } catch (err) {
       setError(err)
     } finally {
@@ -293,7 +300,9 @@ export function OrganizadorZonasTab({
       setZonas((prev) =>
         prev.map((z) => (z.id === actualizada.id ? actualizada : z)),
       )
-      setMensajeOk(`Zona "${actualizada.nombre}" reabierta.`)
+      const msg = `Zona "${actualizada.nombre}" reabierta.`
+      setMensajeOk(msg)
+      mostrarToast(msg)
     } catch (err) {
       setError(err)
     }
@@ -329,6 +338,7 @@ export function OrganizadorZonasTab({
     if (!etapaId || !partidoAEditar) return
     await cargarResultadoOrganizador(etapaId, partidoAEditar.id, dto)
     setMensajeOk('Resultado actualizado y tabla recalculada.')
+    mostrarToast('Resultado actualizado y tabla recalculada.')
     await cargarZonas(true)
   }
 
@@ -343,6 +353,7 @@ export function OrganizadorZonasTab({
       })
       setPartidoADeshacer(null)
       setMensajeOk('Resultado deshecho y tabla de zona recalculada.')
+      mostrarToast('Resultado deshecho y tabla de zona recalculada.')
       await cargarZonas(true)
     } catch (err) {
       setError(err)

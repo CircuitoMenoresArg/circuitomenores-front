@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Pencil, Search, UserPlus } from 'lucide-react'
 import { getCategorias } from '../api/categoriasApi'
 import { listarEscuelitas } from '../api/escuelitasApi'
@@ -6,6 +6,8 @@ import { actualizarJugador, crearJugador, listarJugadores } from '../api/jugador
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { LayoutAppShell } from '../components/LayoutAppShell'
+import { SkeletonListaTarjetas } from '../components/SkeletonBloques'
+import { useToast } from '../components/toastContextBase'
 import type { CategoriaDto } from '../types/categoriaDto'
 import type { EscuelitaDto } from '../types/escuelitaDto'
 import type { JugadorDto } from '../types/jugadorDto'
@@ -13,6 +15,7 @@ import { formatearFecha } from '../utils/formatoMoneda'
 
 export function ProfeJugadoresPage() {
   const { usuario } = useAuth()
+  const { mostrarToast } = useToast()
   const [misEscuelitas, setMisEscuelitas] = useState<EscuelitaDto[]>([])
   const [categorias, setCategorias] = useState<CategoriaDto[]>([])
   const [escuelitaId, setEscuelitaId] = useState('')
@@ -58,6 +61,9 @@ export function ProfeJugadoresPage() {
     return () => controller.abort()
   }, [usuario?.id])
 
+  const busquedaEsDni = /^\d+$/.test(buscar.trim())
+  const buscarRemoto = busquedaEsDni ? '' : buscar.trim()
+
   useEffect(() => {
     if (!escuelitaId) return
     const controller = new AbortController()
@@ -68,7 +74,7 @@ export function ProfeJugadoresPage() {
         const lista = await listarJugadores(
           {
             escuelitaId,
-            buscar: buscar || undefined,
+            buscar: buscarRemoto || undefined,
             categoriaId: filtroCategoriaId || undefined,
           },
           controller.signal,
@@ -83,7 +89,13 @@ export function ProfeJugadoresPage() {
     }
     void cargarJugadores()
     return () => controller.abort()
-  }, [escuelitaId, buscar, filtroCategoriaId])
+  }, [escuelitaId, buscarRemoto, filtroCategoriaId])
+
+  const jugadoresVisibles = useMemo(() => {
+    const q = buscar.trim()
+    if (!busquedaEsDni || !q) return jugadores
+    return jugadores.filter((j) => (j.dni ?? '').includes(q))
+  }, [jugadores, buscar, busquedaEsDni])
 
   function limpiarFormulario() {
     setEditandoId(null)
@@ -136,11 +148,13 @@ export function ProfeJugadoresPage() {
           }
           return prev.map((j) => (j.id === editandoId ? actualizado : j))
         })
+        mostrarToast('Alumno actualizado correctamente')
       } else {
         const creado = await crearJugador(payload)
         if (!filtroCategoriaId || creado.categoriaHabitualId === filtroCategoriaId) {
           setJugadores((prev) => [creado, ...prev])
         }
+        mostrarToast('Alumno agregado al padrón')
       }
       limpiarFormulario()
     } catch (err) {
@@ -327,7 +341,7 @@ export function ProfeJugadoresPage() {
             <section className="space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="font-display text-lg font-bold text-bosque">
-                  Alumnos ({jugadores.length})
+                  Alumnos ({jugadoresVisibles.length})
                 </h2>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <select
@@ -362,14 +376,14 @@ export function ProfeJugadoresPage() {
               </div>
 
               {cargando ? (
-                <p className="text-sm text-tinta-suave">Cargando alumnos...</p>
-              ) : jugadores.length === 0 ? (
+                <SkeletonListaTarjetas cantidad={4} />
+              ) : jugadoresVisibles.length === 0 ? (
                 <div className="rounded-xl border border-borde bg-papel p-6 text-center text-sm text-tinta-suave">
                   No se encontraron alumnos en tu escuelita.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {jugadores.map((j) => (
+                  {jugadoresVisibles.map((j) => (
                     <article
                       key={j.id}
                       className="flex items-start justify-between gap-3 rounded-xl border border-borde bg-papel p-4"

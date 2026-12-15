@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Check,
+  Copy,
+  ExternalLink,
   Lock,
   LogIn,
   MapPin,
   RefreshCw,
   Search,
+  Share2,
   Trophy,
   UserCheck,
   X,
@@ -24,6 +27,8 @@ import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { CuadroLlavesBracket } from '../components/CuadroLlavesBracket'
 import { BadgeEstadoEtapa } from '../components/EstadoBadge'
 import { LogoMarca } from '../components/LogoMarca'
+import { SkeletonZonasGrid } from '../components/SkeletonBloques'
+import { useToast } from '../components/toastContextBase'
 import {
   suscribirCategoriaTiempoReal,
   type EstadoConexionRealtime,
@@ -43,6 +48,8 @@ import type {
   PublicZonaDto,
 } from '../types/publicDto'
 import {
+  construirUrlGoogleMaps,
+  construirUrlWhatsApp,
   etiquetaInstancia,
   formatearFecha,
   formatearFechaHora,
@@ -230,6 +237,8 @@ function ZonaPublicaCard({ zona }: { zona: PublicZonaDto }) {
           <tbody className="divide-y divide-borde tabular-nums">
             {zona.tabla.map((fila) => {
               const clasificada = fila.posicion <= 2 && zona.zonaCompleta
+              const enPuestoClasificacion =
+                fila.posicion <= 2 && fila.pj > 0 && !zona.zonaCompleta
               return (
                 <tr
                   key={fila.parejaId}
@@ -239,7 +248,9 @@ function ZonaPublicaCard({ zona }: { zona: PublicZonaDto }) {
                     className={`py-2.5 pl-3 pr-2 font-bold border-l-4 ${
                       clasificada
                         ? 'border-l-saldado text-bosque'
-                        : 'border-l-transparent text-tinta-suave'
+                        : enPuestoClasificacion
+                          ? 'border-l-saldado/45 text-bosque'
+                          : 'border-l-transparent text-tinta-suave'
                     }`}
                   >
                     {fila.posicion}
@@ -272,6 +283,13 @@ function ZonaPublicaCard({ zona }: { zona: PublicZonaDto }) {
         </table>
       </div>
 
+      {zona.tabla.length > 2 && (
+        <div className="flex items-center gap-2 border-t border-borde bg-crema/50 px-4 py-1.5 text-xs text-tinta-suave">
+          <span className="h-2.5 w-1 rounded-full bg-saldado" aria-hidden="true" />
+          <span>1° y 2° clasifican a llaves</span>
+        </div>
+      )}
+
       {/* Partidos de la zona en filas limpias */}
       {partidosResueltos.length > 0 && (
         <div className="border-t border-borde">
@@ -292,12 +310,19 @@ function ZonaPublicaCard({ zona }: { zona: PublicZonaDto }) {
 export function InicioPublicoPage() {
   const { etapaId: etapaIdParam } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { usuario } = useAuth()
+  const { mostrarToast } = useToast()
+
+  const catParamInicialRef = useRef<string | null>(searchParams.get('cat'))
 
   const [etapas, setEtapas] = useState<PublicEtapaResumenDto[]>([])
   const [etapaDetalle, setEtapaDetalle] = useState<PublicEtapaDetalleDto | null>(null)
   const [categoriaId, setCategoriaId] = useState('')
-  const [tab, setTab] = useState<TabPublica>('zonas')
+  const [tab, setTab] = useState<TabPublica>(() => {
+    const t = searchParams.get('tab')
+    return t === 'zonas' || t === 'llaves' || t === 'cronograma' ? t : 'zonas'
+  })
 
   // Datos deportivos
   const [zonas, setZonas] = useState<PublicZonaDto[]>([])
@@ -362,11 +387,16 @@ export function InicioPublicoPage() {
       try {
         const detalle = await obtenerEtapaPublica(etapaActivaId, controller.signal)
         setEtapaDetalle(detalle)
-        setCategoriaId((prev) =>
-          detalle.categorias.some((c) => c.id === prev)
+        setCategoriaId((prev) => {
+          const catParam = catParamInicialRef.current
+          if (catParam && detalle.categorias.some((c) => c.id === catParam)) {
+            catParamInicialRef.current = null
+            return catParam
+          }
+          return detalle.categorias.some((c) => c.id === prev)
             ? prev
-            : (detalle.categorias[0]?.id ?? ''),
-        )
+            : (detalle.categorias[0]?.id ?? '')
+        })
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setError(err)
@@ -515,6 +545,52 @@ export function InicioPublicoPage() {
   const rutaPanel =
     usuario?.rol === 'SuperAdmin' ? '/admin/etapas' : '/profe/etapas'
 
+  const categoriaSeleccionadaNombre = useMemo(
+    () => etapaDetalle?.categorias.find((c) => c.id === categoriaId)?.nombre ?? '',
+    [etapaDetalle?.categorias, categoriaId],
+  )
+
+  const urlParaCompartir = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'http://localhost:5173'
+    if (!etapaActivaId) return origin
+    const qs = new URLSearchParams()
+    if (categoriaId) qs.set('cat', categoriaId)
+    qs.set('tab', tab)
+    return `${origin}/etapas/${etapaActivaId}?${qs.toString()}`
+  }, [etapaActivaId, categoriaId, tab])
+
+  function sincronizarUrl(nextCat: string, nextTab: TabPublica) {
+    const next = new URLSearchParams(searchParams)
+    if (nextCat) next.set('cat', nextCat)
+    else next.delete('cat')
+    next.set('tab', nextTab)
+    setSearchParams(next, { replace: true })
+  }
+
+  function cambiarTab(nuevoTab: TabPublica) {
+    setTab(nuevoTab)
+    sincronizarUrl(categoriaId, nuevoTab)
+  }
+
+  function cambiarCategoria(nuevaCatId: string) {
+    setCategoriaId(nuevaCatId)
+    sincronizarUrl(nuevaCatId, tab)
+  }
+
+  async function handleCopiarLink() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(urlParaCompartir)
+      }
+      mostrarToast('Enlace copiado para compartir')
+    } catch {
+      mostrarToast('No se pudo copiar automáticamente el enlace', 'alerta')
+    }
+  }
+
   return (
     <div className="min-h-screen bg-crema text-bosque pb-12">
       {/* Header limpio sobre papel */}
@@ -592,9 +668,7 @@ export function InicioPublicoPage() {
         )}
 
         {cargandoEtapas ? (
-          <div className="rounded-xl border border-borde bg-papel p-6 text-center text-sm text-tinta-suave">
-            Cargando torneos publicados...
-          </div>
+          <SkeletonZonasGrid />
         ) : etapas.length === 0 ? (
           <div className="rounded-xl border border-borde bg-papel p-8 text-center space-y-2">
             <Trophy className="mx-auto h-8 w-8 text-terracota" aria-hidden="true" />
@@ -639,6 +713,7 @@ export function InicioPublicoPage() {
                       onChange={(e) => {
                         setBusquedaTexto('')
                         setResultadoBusqueda(null)
+                        catParamInicialRef.current = null
                         navigate(`/etapas/${e.target.value}`)
                       }}
                       className="min-h-11 rounded-xl border border-borde bg-papel px-3.5 text-base font-semibold text-bosque outline-none focus:border-bosque"
@@ -649,6 +724,33 @@ export function InicioPublicoPage() {
                         </option>
                       ))}
                     </select>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopiarLink()}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-borde bg-papel px-3.5 py-2 text-xs font-bold text-bosque hover:bg-arena cursor-pointer"
+                  >
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span>Copiar link</span>
+                  </button>
+
+                  {etapaActivaId && (
+                    <a
+                      href={construirUrlWhatsApp(
+                        `Seguí en vivo ${etapaDetalle?.nombre || 'el torneo'}${
+                          categoriaSeleccionadaNombre
+                            ? ` (${categoriaSeleccionadaNombre})`
+                            : ''
+                        }: ${urlParaCompartir}`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-lima px-3.5 py-2 text-xs font-bold text-bosque hover:bg-lima-brillo"
+                    >
+                      <Share2 className="h-4 w-4" aria-hidden="true" />
+                      <span>WhatsApp</span>
+                    </a>
                   )}
 
                   <button
@@ -808,7 +910,7 @@ export function InicioPublicoPage() {
                       type="button"
                       role="tab"
                       aria-selected={activa}
-                      onClick={() => setTab(idTab)}
+                      onClick={() => cambiarTab(idTab)}
                       className={`min-h-11 shrink-0 border-b-2 px-1 pb-2.5 text-sm font-bold transition cursor-pointer ${
                         activa
                           ? 'border-bosque text-bosque'
@@ -833,7 +935,7 @@ export function InicioPublicoPage() {
                     id="publico-categoria-select"
                     aria-label="Categoría"
                     value={categoriaId}
-                    onChange={(e) => setCategoriaId(e.target.value)}
+                    onChange={(e) => cambiarCategoria(e.target.value)}
                     className="min-h-11 w-full sm:w-56 rounded-xl border border-borde bg-papel px-3.5 text-base font-bold text-bosque outline-none focus:border-bosque"
                   >
                     {categoriasAgrupadas.escuelita.length > 0 &&
@@ -869,7 +971,9 @@ export function InicioPublicoPage() {
             {/* TAB ZONAS */}
             {tab === 'zonas' && (
               <section>
-                {zonas.length === 0 ? (
+                {cargandoContenido && zonas.length === 0 ? (
+                  <SkeletonZonasGrid />
+                ) : zonas.length === 0 ? (
                   <div className="rounded-xl border border-borde bg-papel p-6 text-center text-sm text-tinta-suave">
                     Todavía no hay zonas publicadas para esta categoría.
                   </div>
@@ -886,7 +990,9 @@ export function InicioPublicoPage() {
             {/* TAB LLAVES */}
             {tab === 'llaves' && (
               <section className="space-y-3">
-                {!llave || llave.partidos.length === 0 ? (
+                {cargandoContenido && !llave ? (
+                  <SkeletonZonasGrid />
+                ) : !llave || llave.partidos.length === 0 ? (
                   <div className="rounded-xl border border-borde bg-papel p-8 text-center space-y-2">
                     <Lock
                       className="mx-auto h-7 w-7 text-tinta-suave"
@@ -987,11 +1093,22 @@ export function InicioPublicoPage() {
                           partido={p}
                           mostrarCategoria={!soloCategoriaCronograma}
                         />
-                        {p.sedeDireccion && (
-                          <p className="flex items-center gap-1 px-4 pb-2.5 -mt-1 text-xs text-tinta-suave">
-                            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>{p.sedeDireccion}</span>
-                          </p>
+                        {(p.sedeNombre || p.sedeDireccion) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 -mt-1 text-xs text-tinta-suave">
+                            <p className="flex items-center gap-1">
+                              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{p.sedeDireccion || p.sedeNombre}</span>
+                            </p>
+                            <a
+                              href={construirUrlGoogleMaps(p.sedeNombre, p.sedeDireccion)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-cancha hover:underline"
+                            >
+                              <span>Cómo llegar</span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          </div>
                         )}
                       </div>
                     ))}
