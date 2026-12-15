@@ -115,7 +115,7 @@ describe('Flujo móvil de Planillero', () => {
     expect(obtenerSesionPlanillero()?.accessToken).toBe('jwt-planillero-1')
   })
 
-  it('filtra por cancha, muestra bloqueo cuando puedeEditar=false y maneja error 403/409 al guardar', async () => {
+  it('filtra por categoría, no muestra números de cancha, bloquea cuando puedeEditar=false y maneja error 403 al guardar', async () => {
     guardarSesionPlanillero({
       accessToken: 'jwt-planillero-1',
       expiresAtUtc: '2026-12-31T00:00:00Z',
@@ -223,13 +223,16 @@ describe('Flujo móvil de Planillero', () => {
     expect(screen.getByText('Bloqueado')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Cargar resultado/i })).toHaveLength(1)
 
-    // Filtrar por Cancha 2 oculta el de Cancha 1
-    fireEvent.click(screen.getByRole('button', { name: 'Cancha 2' }))
+    // No debe mostrar números de cancha
+    expect(screen.queryByText(/Cancha \d/i)).not.toBeInTheDocument()
+
+    // Filtrar por categoría D5 oculta el partido de Sub-12
+    fireEvent.click(screen.getByRole('button', { name: 'D5' }))
     expect(screen.queryByText('Gómez / Pereyra')).not.toBeInTheDocument()
     expect(screen.getByText('Sosa / Benítez')).toBeInTheDocument()
 
-    // Volver a Todas y simular error 403 al intentar guardar
-    fireEvent.click(screen.getByRole('button', { name: 'Todas las canchas' }))
+    // Volver a Todas las categorías y simular error 403 al intentar guardar
+    fireEvent.click(screen.getByRole('button', { name: 'Todas las categorías' }))
     fireEvent.click(screen.getByRole('button', { name: /Cargar resultado/i }))
 
     fireEvent.click(screen.getByRole('button', { name: 'W.O.' }))

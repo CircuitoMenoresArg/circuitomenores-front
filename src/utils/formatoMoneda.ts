@@ -53,6 +53,20 @@ export function formatearFechaHora(iso: string | null | undefined): string {
   })
 }
 
+const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+export function formatearDiaHoraCorto(iso: string | null | undefined): string {
+  if (!iso) return 'A confirmar'
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) return 'A confirmar'
+  const d = new Date(ms - 180 * 60_000)
+  const diaSemana = DIAS_CORTOS[d.getUTCDay()] ?? ''
+  const diaNumero = d.getUTCDate()
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const mm = String(d.getUTCMinutes()).padStart(2, '0')
+  return `${diaSemana} ${diaNumero}, ${hh}:${mm}`
+}
+
 export function formatearHora(timeOnly: string | null | undefined): string {
   if (!timeOnly) return ''
   const match = /^(\d{2}:\d{2})/.exec(timeOnly.trim())
