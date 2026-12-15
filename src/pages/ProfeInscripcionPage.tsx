@@ -7,6 +7,7 @@ import { listarJugadores } from '../api/jugadoresApi'
 import { eliminarPareja, inscribirPareja, listarParejas } from '../api/parejasApi'
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
+import { BuscadorJugadorInput } from '../components/BuscadorJugadorInput'
 import { ConfirmarModal } from '../components/ConfirmarModal'
 import { BadgeEstadoEtapa } from '../components/EstadoBadge'
 import { LayoutAppShell, type MenuContextualSeccion } from '../components/LayoutAppShell'
@@ -33,6 +34,7 @@ export function ProfeInscripcionPage() {
 
   const [etapaCategoriaId, setEtapaCategoriaId] = useState('')
   const [filtroCategoriaId, setFiltroCategoriaId] = useState('')
+  const [mostrarTodosAlumnos, setMostrarTodosAlumnos] = useState(false)
   const [tipoPareja, setTipoPareja] = useState<TipoParejaForm>('Propia')
   const [jugador1Id, setJugador1Id] = useState('')
   const [jugador2Id, setJugador2Id] = useState('')
@@ -114,6 +116,12 @@ export function ProfeInscripcionPage() {
     return () => controller.abort()
   }, [miEscuelitaId])
 
+  const categoriaActiva = useMemo(
+    () => etapa?.categorias.find((c) => c.id === etapaCategoriaId) ?? null,
+    [etapa, etapaCategoriaId],
+  )
+  const categoriaCatalogoId = categoriaActiva?.categoriaId ?? ''
+
   useEffect(() => {
     if (tipoPareja !== 'Mixta') return
     const controller = new AbortController()
@@ -125,6 +133,10 @@ export function ProfeInscripcionPage() {
           {
             escuelitaId: escuelitaAjenaFiltro || undefined,
             buscar: buscarAjeno || undefined,
+            categoriaId:
+              !mostrarTodosAlumnos && categoriaCatalogoId
+                ? categoriaCatalogoId
+                : undefined,
           },
           controller.signal,
         )
@@ -140,16 +152,28 @@ export function ProfeInscripcionPage() {
 
     void buscarCompanerosAjenos()
     return () => controller.abort()
-  }, [tipoPareja, buscarAjeno, escuelitaAjenaFiltro, miEscuelitaId])
+  }, [
+    tipoPareja,
+    buscarAjeno,
+    escuelitaAjenaFiltro,
+    miEscuelitaId,
+    mostrarTodosAlumnos,
+    categoriaCatalogoId,
+  ])
 
   const parejasFiltradas = useMemo(() => {
     if (!filtroCategoriaId) return parejas
     return parejas.filter((p) => p.etapaCategoriaId === filtroCategoriaId)
   }, [parejas, filtroCategoriaId])
 
+  const misJugadoresDisponibles = useMemo(() => {
+    if (mostrarTodosAlumnos || !categoriaCatalogoId) return misJugadores
+    return misJugadores.filter((j) => j.categoriaHabitualId === categoriaCatalogoId)
+  }, [misJugadores, mostrarTodosAlumnos, categoriaCatalogoId])
+
   const candidatosPropiosJ2 = useMemo(
-    () => misJugadores.filter((j) => j.id !== jugador1Id),
-    [misJugadores, jugador1Id],
+    () => misJugadoresDisponibles.filter((j) => j.id !== jugador1Id),
+    [misJugadoresDisponibles, jugador1Id],
   )
 
   async function handleInscribir(e: FormEvent) {
@@ -298,7 +322,13 @@ export function ProfeInscripcionPage() {
                       <select
                         id="inscripcion-categoria"
                         value={etapaCategoriaId}
-                        onChange={(e) => setEtapaCategoriaId(e.target.value)}
+                        onChange={(e) => {
+                          setEtapaCategoriaId(e.target.value)
+                          setJugador1Id('')
+                          setJugador2Id('')
+                          setCompaneroAjenoSeleccionado(null)
+                          setMostrarTodosAlumnos(false)
+                        }}
                         className="min-h-11 w-full rounded-xl border border-borde bg-crema px-3.5 text-base text-bosque outline-none focus:border-bosque"
                       >
                         {etapa?.categorias.map((c) => (
@@ -376,61 +406,83 @@ export function ProfeInscripcionPage() {
                     </div>
                   )}
 
-                  <div>
-                    <label
-                      htmlFor="inscripcion-jugador1"
-                      className="mb-1 block text-xs font-semibold text-bosque"
-                    >
-                      Jugador 1 (de tu escuelita)
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borde bg-crema px-3.5 py-2 text-xs">
+                    <span className="font-semibold text-bosque tabular-nums">
+                      {!mostrarTodosAlumnos && categoriaActiva
+                        ? `Alumnos de ${categoriaActiva.categoriaNombre} (${misJugadoresDisponibles.length})`
+                        : `Mostrando todos los alumnos (${misJugadores.length})`}
+                    </span>
+                    <label className="inline-flex min-h-9 items-center gap-2 font-semibold text-bosque cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={mostrarTodosAlumnos}
+                        onChange={(e) => {
+                          const verTodos = e.target.checked
+                          setMostrarTodosAlumnos(verTodos)
+                          if (!verTodos && categoriaCatalogoId) {
+                            const j1Valido = misJugadores.some(
+                              (j) =>
+                                j.id === jugador1Id &&
+                                j.categoriaHabitualId === categoriaCatalogoId,
+                            )
+                            if (!j1Valido) setJugador1Id('')
+                            if (tipoPareja === 'Propia') {
+                              const j2Valido = misJugadores.some(
+                                (j) =>
+                                  j.id === jugador2Id &&
+                                  j.categoriaHabitualId === categoriaCatalogoId,
+                              )
+                              if (!j2Valido) setJugador2Id('')
+                            } else if (
+                              companeroAjenoSeleccionado &&
+                              companeroAjenoSeleccionado.categoriaHabitualId !==
+                                categoriaCatalogoId
+                            ) {
+                              setJugador2Id('')
+                              setCompaneroAjenoSeleccionado(null)
+                            }
+                          }
+                        }}
+                        className="h-4 w-4 accent-bosque"
+                      />
+                      <span>Ver todos los alumnos</span>
                     </label>
-                    <select
-                      id="inscripcion-jugador1"
-                      required
-                      value={jugador1Id}
-                      onChange={(e) => {
-                        const nuevoId = e.target.value
-                        setJugador1Id(nuevoId)
-                        if (nuevoId && nuevoId === jugador2Id) {
-                          setJugador2Id('')
-                          setCompaneroAjenoSeleccionado(null)
-                        }
-                      }}
-                      className="min-h-11 w-full rounded-xl border border-borde bg-crema px-3.5 text-base text-bosque outline-none focus:border-bosque"
-                    >
-                      <option value="">Seleccioná alumno...</option>
-                      {misJugadores.map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {j.nombre} {j.apellido}
-                          {j.dni ? ` · DNI ${j.dni}` : ''}
-                        </option>
-                      ))}
-                    </select>
                   </div>
 
+                  <BuscadorJugadorInput
+                    id="inscripcion-jugador1"
+                    label="Jugador 1 (de tu escuelita)"
+                    placeholder="Escribí nombre, apellido o DNI..."
+                    jugadores={misJugadoresDisponibles}
+                    valorId={jugador1Id}
+                    onSeleccionar={(nuevoId) => {
+                      setJugador1Id(nuevoId)
+                      if (nuevoId && nuevoId === jugador2Id) {
+                        setJugador2Id('')
+                        setCompaneroAjenoSeleccionado(null)
+                      }
+                    }}
+                    mensajeSinResultados={
+                      !mostrarTodosAlumnos && categoriaActiva
+                        ? `No hay alumnos de tu escuelita asignados a ${categoriaActiva.categoriaNombre}. Activá «Ver todos los alumnos» o asigná categorías en Mis Jugadores.`
+                        : 'No se encontraron alumnos con esa búsqueda.'
+                    }
+                  />
+
                   {tipoPareja === 'Propia' ? (
-                    <div>
-                      <label
-                        htmlFor="inscripcion-jugador2"
-                        className="mb-1 block text-xs font-semibold text-bosque"
-                      >
-                        Jugador 2 (de tu escuelita)
-                      </label>
-                      <select
-                        id="inscripcion-jugador2"
-                        required
-                        value={jugador2Id}
-                        onChange={(e) => setJugador2Id(e.target.value)}
-                        className="min-h-11 w-full rounded-xl border border-borde bg-crema px-3.5 text-base text-bosque outline-none focus:border-bosque"
-                      >
-                        <option value="">Seleccioná compañero...</option>
-                        {candidatosPropiosJ2.map((j) => (
-                          <option key={j.id} value={j.id}>
-                            {j.nombre} {j.apellido}
-                            {j.dni ? ` · DNI ${j.dni}` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <BuscadorJugadorInput
+                      id="inscripcion-jugador2"
+                      label="Jugador 2 (de tu escuelita)"
+                      placeholder="Escribí nombre, apellido o DNI..."
+                      jugadores={candidatosPropiosJ2}
+                      valorId={jugador2Id}
+                      onSeleccionar={(nuevoId) => setJugador2Id(nuevoId)}
+                      mensajeSinResultados={
+                        !mostrarTodosAlumnos && categoriaActiva
+                          ? `No hay compañeros disponibles de ${categoriaActiva.categoriaNombre}. Activá «Ver todos los alumnos» si juega alguien de otra categoría.`
+                          : 'No se encontraron compañeros con esa búsqueda.'
+                      }
+                    />
                   ) : (
                     <div className="space-y-3 rounded-xl border border-cancha/30 bg-cancha-suave/50 p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -507,6 +559,9 @@ export function ProfeInscripcionPage() {
                                     }`}
                                   >
                                     {j.escuelitaNombre}
+                                    {j.categoriaHabitualNombre
+                                      ? ` · ${j.categoriaHabitualNombre}`
+                                      : ''}
                                   </p>
                                 </div>
                                 <span

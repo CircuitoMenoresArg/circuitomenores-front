@@ -145,14 +145,14 @@ function CajaCruceBracket({
   return (
     <article className="w-68 sm:w-72 shrink-0 overflow-hidden rounded-xl border border-borde bg-papel">
       {/* Cabecera compacta del cruce */}
-      <div className="border-b border-borde bg-arena/65 px-3 py-1.5 text-xs space-y-1">
+      <div className="border-b border-borde bg-arena/65 px-3 py-2 text-xs space-y-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-tinta-suave tabular-nums">
             <span className="font-bold text-bosque">{codigoPartido}</span>
             {!partido.esBye && (
               <>
                 <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>
+                <span className="whitespace-nowrap">
                   {partido.fechaHoraProgramada
                     ? formatearDiaHoraCorto(partido.fechaHoraProgramada)
                     : 'A confirmar'}
@@ -161,45 +161,19 @@ function CajaCruceBracket({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {etiquetaEstado && (
-              <span
-                className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
-                  partido.esBye
-                    ? 'bg-crema text-tinta-suave'
-                    : partido.estado === 'Finalizado'
-                      ? 'bg-saldado-suave text-saldado'
-                      : 'bg-alerta-suave text-alerta'
-                }`}
-              >
-                {etiquetaEstado}
-              </span>
-            )}
-
-            {puedeDeshacer && onDeshacerResultado && (
-              <button
-                type="button"
-                onClick={() => onDeshacerResultado(partido)}
-                aria-label={`Deshacer resultado cruce #${partido.ordenEnLlave ?? ''}`}
-                title="Deshacer resultado"
-                className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2 py-0.5 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Deshacer</span>
-              </button>
-            )}
-
-            {puedeCargar && onCargarResultado && (
-              <button
-                type="button"
-                onClick={() => onCargarResultado(partido)}
-                className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-bosque px-2 py-0.5 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
-              >
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-                <span>{partido.estado === 'Programado' ? 'Cargar' : 'Editar'}</span>
-              </button>
-            )}
-          </div>
+          {etiquetaEstado && (
+            <span
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-bold ${
+                partido.esBye
+                  ? 'bg-crema text-tinta-suave'
+                  : partido.estado === 'Finalizado'
+                    ? 'bg-saldado-suave text-saldado'
+                    : 'bg-alerta-suave text-alerta'
+              }`}
+            >
+              {etiquetaEstado}
+            </span>
+          )}
         </div>
 
         {!partido.esBye && partido.sedeNombre && (
@@ -324,6 +298,34 @@ function CajaCruceBracket({
           </div>
         )}
       </div>
+
+      {((puedeDeshacer && onDeshacerResultado) || (puedeCargar && onCargarResultado)) && (
+        <div className="flex items-center justify-end gap-1.5 border-t border-borde bg-crema/70 px-3 py-1.5">
+          {puedeDeshacer && onDeshacerResultado && (
+            <button
+              type="button"
+              onClick={() => onDeshacerResultado(partido)}
+              aria-label={`Deshacer resultado cruce #${partido.ordenEnLlave ?? ''}`}
+              title="Deshacer resultado"
+              className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2.5 py-0.5 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Deshacer</span>
+            </button>
+          )}
+
+          {puedeCargar && onCargarResultado && (
+            <button
+              type="button"
+              onClick={() => onCargarResultado(partido)}
+              className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-bosque px-2.5 py-0.5 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              <span>{partido.estado === 'Programado' ? 'Cargar' : 'Editar'}</span>
+            </button>
+          )}
+        </div>
+      )}
     </article>
   )
 }
