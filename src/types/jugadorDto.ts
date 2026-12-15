@@ -6,6 +6,8 @@ export interface JugadorDto {
   fechaNacimiento: string | null
   escuelitaId: string
   escuelitaNombre: string
+  categoriaHabitualId?: string | null
+  categoriaHabitualNombre?: string | null
 }
 
 export interface GuardarJugadorDto {
@@ -14,4 +16,5 @@ export interface GuardarJugadorDto {
   dni: string | null
   fechaNacimiento: string | null
   escuelitaId: string
+  categoriaHabitualId?: string | null
 }

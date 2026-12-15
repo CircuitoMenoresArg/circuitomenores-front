@@ -62,6 +62,8 @@ const MIS_JUGADORES = [
     fechaNacimiento: '2014-05-10',
     escuelitaId: 'esc-1',
     escuelitaNombre: 'Escuelita Bosquecito',
+    categoriaHabitualId: 'cat-1',
+    categoriaHabitualNombre: 'Sub-12',
   },
   {
     id: 'jug-2',
@@ -71,6 +73,30 @@ const MIS_JUGADORES = [
     fechaNacimiento: '2014-08-22',
     escuelitaId: 'esc-1',
     escuelitaNombre: 'Escuelita Bosquecito',
+    categoriaHabitualId: 'cat-1',
+    categoriaHabitualNombre: 'Sub-12',
+  },
+  {
+    id: 'jug-4',
+    nombre: 'Santino',
+    apellido: 'Silva',
+    dni: '48555666',
+    fechaNacimiento: '2013-02-11',
+    escuelitaId: 'esc-1',
+    escuelitaNombre: 'Escuelita Bosquecito',
+    categoriaHabitualId: 'cat-2',
+    categoriaHabitualNombre: 'D3 menor',
+  },
+  {
+    id: 'jug-5',
+    nombre: 'Bautista',
+    apellido: 'Rojas',
+    dni: '48777888',
+    fechaNacimiento: '2014-09-01',
+    escuelitaId: 'esc-1',
+    escuelitaNombre: 'Escuelita Bosquecito',
+    categoriaHabitualId: null,
+    categoriaHabitualNombre: null,
   },
 ]
 
@@ -83,6 +109,19 @@ const JUGADORES_AJENOS = [
     fechaNacimiento: null,
     escuelitaId: 'esc-2',
     escuelitaNombre: 'Club La Cañada',
+    categoriaHabitualId: 'cat-1',
+    categoriaHabitualNombre: 'Sub-12',
+  },
+  {
+    id: 'jug-6',
+    nombre: 'Camila',
+    apellido: 'Díaz',
+    dni: null,
+    fechaNacimiento: null,
+    escuelitaId: 'esc-2',
+    escuelitaNombre: 'Club La Cañada',
+    categoriaHabitualId: 'cat-2',
+    categoriaHabitualNombre: 'D3 menor',
   },
 ]
 
@@ -96,7 +135,10 @@ describe('ProfeInscripcionPage', () => {
     vi.restoreAllMocks()
   })
 
-  function crearFetchBase(onPostPareja?: (body: unknown) => Response) {
+  function crearFetchBase(
+    onPostPareja?: (body: unknown) => Response,
+    urlsJugadoresOut?: string[],
+  ) {
     return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method || 'GET'
@@ -133,17 +175,25 @@ describe('ProfeInscripcionPage', () => {
           }),
         )
       }
-      if (url.includes('/api/jugadores') && url.includes('escuelitaId=esc-1')) {
-        return Promise.resolve(
-          new Response(JSON.stringify(MIS_JUGADORES), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-        )
-      }
       if (url.includes('/api/jugadores')) {
+        urlsJugadoresOut?.push(url)
+        const query = new URL(url, 'http://localhost').searchParams
+        const escId = query.get('escuelitaId')
+        const catId = query.get('categoriaId')
+        const buscar = query.get('buscar')?.toLowerCase().trim()
+
+        let lista = [...MIS_JUGADORES, ...JUGADORES_AJENOS]
+        if (escId) lista = lista.filter((j) => j.escuelitaId === escId)
+        if (catId) lista = lista.filter((j) => j.categoriaHabitualId === catId)
+        if (buscar) {
+          lista = lista.filter(
+            (j) =>
+              j.nombre.toLowerCase().includes(buscar) ||
+              j.apellido.toLowerCase().includes(buscar),
+          )
+        }
         return Promise.resolve(
-          new Response(JSON.stringify([...MIS_JUGADORES, ...JUGADORES_AJENOS]), {
+          new Response(JSON.stringify(lista), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
           }),
@@ -203,28 +253,28 @@ describe('ProfeInscripcionPage', () => {
     )
   }
 
-  it('permite inscribir una pareja propia y la agrega al listado', async () => {
+  it('permite buscar y escribir nombre para inscribir pareja propia filtrada por categoría', async () => {
     const fetchMock = crearFetchBase()
     vi.stubGlobal('fetch', fetchMock)
 
     renderPagina()
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/Jugador 1/i)).toBeInTheDocument()
+      expect(screen.getByText('Alumnos de Sub-12 (2)')).toBeInTheDocument()
     })
 
-    await waitFor(() => {
-      expect(
-        screen.getAllByRole('option', { name: /Mateo Gómez/i }).length,
-      ).toBeGreaterThan(0)
-    })
-
+    // Al escribir en Jugador 1, filtra por texto y NO aparecen alumnos de otra categoría ni sin categoría
     fireEvent.change(screen.getByLabelText(/Jugador 1/i), {
-      target: { value: 'jug-1' },
+      target: { value: 'Mateo' },
     })
+    fireEvent.click(screen.getByRole('option', { name: /Mateo Gómez/i }))
+
+    // Jugador 2: escribir Lucas
     fireEvent.change(screen.getByLabelText(/Jugador 2/i), {
-      target: { value: 'jug-2' },
+      target: { value: 'Lucas' },
     })
+    fireEvent.click(screen.getByRole('option', { name: /Lucas Pereyra/i }))
+
     fireEvent.click(screen.getByRole('button', { name: /Inscribir pareja/i }))
 
     await waitFor(() => {
@@ -234,27 +284,47 @@ describe('ProfeInscripcionPage', () => {
     expect(screen.getByText('Lucas Pereyra')).toBeInTheDocument()
   })
 
-  it('permite inscribir una pareja mixta ocultando DNI/fecha de jugadores ajenos', async () => {
-    const fetchMock = crearFetchBase()
+  it('permite inscribir pareja mixta filtrada por categoría y habilitar "Ver todos los alumnos"', async () => {
+    const urlsJugadores: string[] = []
+    const fetchMock = crearFetchBase(undefined, urlsJugadores)
     vi.stubGlobal('fetch', fetchMock)
 
     renderPagina()
 
     await waitFor(() => {
-      expect(
-        screen.getAllByRole('option', { name: /Mateo Gómez/i }).length,
-      ).toBeGreaterThan(0)
+      expect(screen.getByText('Alumnos de Sub-12 (2)')).toBeInTheDocument()
     })
 
-    fireEvent.change(screen.getByLabelText(/Jugador 1/i), {
-      target: { value: 'jug-1' },
-    })
+    // Con filtro de categoría activo, Santino Silva (D3 menor) no aparece en el buscador
+    fireEvent.focus(screen.getByRole('combobox', { name: /Jugador 1/i }))
+    expect(screen.queryByRole('option', { name: /Santino Silva/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Bautista Rojas/i })).not.toBeInTheDocument()
 
+    // Al marcar "Ver todos los alumnos", sí aparecen todos (4 alumnos propios)
+    fireEvent.click(screen.getByLabelText(/Ver todos los alumnos/i))
+    expect(screen.getByText('Mostrando todos los alumnos (4)')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('combobox', { name: /Jugador 1/i }), {
+      target: { value: 'Santino' },
+    })
+    expect(screen.getByRole('option', { name: /Santino Silva/i })).toBeInTheDocument()
+
+    // Desmarcar "Ver todos" vuelve a filtrar por Sub-12 y permite elegir a Mateo
+    fireEvent.click(screen.getByLabelText(/Ver todos los alumnos/i))
+    fireEvent.change(screen.getByRole('combobox', { name: /Jugador 1/i }), {
+      target: { value: 'Mateo' },
+    })
+    fireEvent.click(screen.getByRole('option', { name: /Mateo Gómez/i }))
+
+    // Pasar a Mixta: envía categoriaId=cat-1 y muestra solo a Valentina Ruiz (Sub-12)
     fireEvent.click(screen.getByRole('button', { name: /Mixta \(otra escuelita\)/i }))
 
     await waitFor(() => {
       expect(screen.getByText('Valentina Ruiz')).toBeInTheDocument()
     })
+    expect(screen.queryByText('Camila Díaz')).not.toBeInTheDocument()
+    expect(
+      urlsJugadores.some((u) => u.includes('categoriaId=cat-1')),
+    ).toBe(true)
 
     expect(screen.getByText(/Otra escuelita · Datos privados/i)).toBeInTheDocument()
     expect(screen.queryByText(/null/i)).not.toBeInTheDocument()
@@ -284,17 +354,19 @@ describe('ProfeInscripcionPage', () => {
     renderPagina()
 
     await waitFor(() => {
-      expect(
-        screen.getAllByRole('option', { name: /Mateo Gómez/i }).length,
-      ).toBeGreaterThan(0)
+      expect(screen.getByText('Alumnos de Sub-12 (2)')).toBeInTheDocument()
     })
 
     fireEvent.change(screen.getByLabelText(/Jugador 1/i), {
-      target: { value: 'jug-1' },
+      target: { value: 'Mateo' },
     })
+    fireEvent.click(screen.getByRole('option', { name: /Mateo Gómez/i }))
+
     fireEvent.change(screen.getByLabelText(/Jugador 2/i), {
-      target: { value: 'jug-2' },
+      target: { value: 'Lucas' },
     })
+    fireEvent.click(screen.getByRole('option', { name: /Lucas Pereyra/i }))
+
     fireEvent.click(screen.getByRole('button', { name: /Inscribir pareja/i }))
 
     await waitFor(() => {

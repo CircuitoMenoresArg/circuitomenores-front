@@ -4,6 +4,7 @@ import type { GuardarJugadorDto, JugadorDto } from '../types/jugadorDto'
 export interface FiltrosJugadores {
   escuelitaId?: string
   buscar?: string
+  categoriaId?: string
 }
 
 export function listarJugadores(
@@ -16,6 +17,9 @@ export function listarJugadores(
   }
   if (filtros.buscar && filtros.buscar.trim()) {
     params.set('buscar', filtros.buscar.trim())
+  }
+  if (filtros.categoriaId) {
+    params.set('categoriaId', filtros.categoriaId)
   }
   const qs = params.toString()
   return requestJson<JugadorDto[]>(`/api/jugadores${qs ? `?${qs}` : ''}`, { signal })

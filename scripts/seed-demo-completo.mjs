@@ -158,7 +158,7 @@ const CUPOS_ETAPA_EN_CURSO = {
   'Competencia B': 6,
 }
 
-const JUGADORES_POR_ESCUELITA = 32
+const JUGADORES_POR_ESCUELITA = 44
 
 function normalizar(texto) {
   return String(texto || '')
@@ -427,18 +427,48 @@ async function asegurarEscuelitasYJugadores(token) {
     escuelitasResueltas.push({ cfg, escuelita: creada })
   }
 
+  let categoriasCatalogo = await apiFetch('/api/categorias', { token })
+  categoriasCatalogo = categoriasCatalogo.slice().sort((a, b) => a.orden - b.orden)
+
   let jugadores = await apiFetch('/api/jugadores', { token })
   const dnisOcupados = new Set(jugadores.map((j) => j.dni).filter(Boolean))
   const jugadoresPorEscuelita = new Map()
   let jugadoresCreados = 0
+  let jugadoresActualizadosCat = 0
 
   for (let escIdx = 0; escIdx < escuelitasResueltas.length; escIdx++) {
     const { cfg, escuelita } = escuelitasResueltas[escIdx]
     const listaEsc = jugadores.filter((j) => j.escuelitaId === escuelita.id)
 
-    for (let i = 0; listaEsc.length < JUGADORES_POR_ESCUELITA && i < 64; i++) {
+    for (let idxLista = 0; idxLista < listaEsc.length; idxLista++) {
+      const jugExistente = listaEsc[idxLista]
+      if (!jugExistente.categoriaHabitualId && categoriasCatalogo.length > 0) {
+        const catAsignada =
+          categoriasCatalogo[idxLista % categoriasCatalogo.length]
+        const actualizado = await apiFetch(`/api/jugadores/${jugExistente.id}`, {
+          method: 'PUT',
+          token,
+          body: {
+            nombre: jugExistente.nombre,
+            apellido: jugExistente.apellido,
+            dni: jugExistente.dni,
+            fechaNacimiento: jugExistente.fechaNacimiento,
+            escuelitaId: jugExistente.escuelitaId,
+            categoriaHabitualId: catAsignada.id,
+          },
+        })
+        listaEsc[idxLista] = actualizado
+        jugadoresActualizadosCat++
+      }
+    }
+
+    for (let i = 0; listaEsc.length < JUGADORES_POR_ESCUELITA && i < 96; i++) {
       const nombre = NOMBRES_POOL[(i * 3 + escIdx * 5) % NOMBRES_POOL.length]
-      const apellido = APELLIDOS_POOL[(i * 5 + escIdx * 7) % APELLIDOS_POOL.length]
+      const apellido =
+        APELLIDOS_POOL[
+          (i * 5 + Math.floor(i / NOMBRES_POOL.length) * 11 + escIdx * 7) %
+            APELLIDOS_POOL.length
+        ]
       const dni = `${cfg.prefijoDni}${String(i + 1).padStart(4, '0')}`
       const anioNac = ANIOS_NAC[(i + escIdx) % ANIOS_NAC.length]
       const mes = String(((i + 2) % 12) + 1).padStart(2, '0')
@@ -452,6 +482,9 @@ async function asegurarEscuelitasYJugadores(token) {
       )
       if (duplicadoNombre) continue
 
+      const catAsignada =
+        categoriasCatalogo[listaEsc.length % categoriasCatalogo.length]
+
       const creado = await apiFetch('/api/jugadores', {
         method: 'POST',
         token,
@@ -461,6 +494,7 @@ async function asegurarEscuelitasYJugadores(token) {
           dni,
           fechaNacimiento: `${anioNac}-${mes}-${dia}`,
           escuelitaId: escuelita.id,
+          categoriaHabitualId: catAsignada?.id ?? null,
         },
       })
       dnisOcupados.add(dni)
@@ -478,6 +512,7 @@ async function asegurarEscuelitasYJugadores(token) {
     profesCreados,
     escuelitasCreadas,
     jugadoresCreados,
+    jugadoresActualizadosCat,
   }
 }
 
@@ -604,9 +639,17 @@ async function inscribirParejasPorPlan({
     etapaDetalle.estado === 'InscripcionCerrada'
   if (!puedeInscribir) return parejasActuales
 
-  function tomarDisponibles(escuelitaId, cant) {
+  function tomarDisponibles(escuelitaId, cant, categoriaCatalogoId) {
     const lista = jugadoresPorEscuelita.get(escuelitaId) || []
-    return lista.filter((j) => !ocupados.has(j.id)).slice(0, cant)
+    const libres = lista.filter((j) => !ocupados.has(j.id))
+    const deCategoria = categoriaCatalogoId
+      ? libres.filter((j) => j.categoriaHabitualId === categoriaCatalogoId)
+      : libres
+    if (deCategoria.length >= cant) {
+      return deCategoria.slice(0, cant)
+    }
+    const resto = libres.filter((j) => j.categoriaHabitualId !== categoriaCatalogoId)
+    return [...deCategoria, ...resto].slice(0, cant)
   }
 
   let punteroEscuelita = 0
@@ -621,8 +664,8 @@ async function inscribirParejasPorPlan({
     if (faltan >= 2) {
       const escA = escuelitasResueltas[punteroEscuelita % escuelitasResueltas.length].escuelita
       const escB = escuelitasResueltas[(punteroEscuelita + 1) % escuelitasResueltas.length].escuelita
-      const [j1] = tomarDisponibles(escA.id, 1)
-      const [j2] = tomarDisponibles(escB.id, 1)
+      const [j1] = tomarDisponibles(escA.id, 1, cat.categoriaId)
+      const [j2] = tomarDisponibles(escB.id, 1, cat.categoriaId)
       if (j1 && j2) {
         const creada = await apiFetch(`/api/etapas/${etapaId}/parejas`, {
           method: 'POST',
@@ -641,7 +684,7 @@ async function inscribirParejasPorPlan({
     while (faltan > 0 && intentosSinAvance < escuelitasResueltas.length * 2) {
       const esc = escuelitasResueltas[punteroEscuelita % escuelitasResueltas.length].escuelita
       punteroEscuelita++
-      const [j1, j2] = tomarDisponibles(esc.id, 2)
+      const [j1, j2] = tomarDisponibles(esc.id, 2, cat.categoriaId)
       if (!j1 || !j2) {
         intentosSinAvance++
         continue
@@ -807,26 +850,17 @@ async function seedEtapaCompleta({
   }
 
   const detalle = await apiFetch(`/api/etapas/${etapa.id}`, { token })
-  const sedesInfo = await Promise.all([
-    asegurarSedeYJornadas({
+  const sedesInfo = [
+    await asegurarSedeYJornadas({
       token,
       etapaId: etapa.id,
       nombreComplejo: 'Complejo Berazategui Padel',
       direccion: 'Av. 14 N° 4250, Berazategui',
-      cantidadCanchas: 8,
+      cantidadCanchas: 12,
       sabadoIso: fechas.sabadoPasadoIso,
       domingoIso: fechas.domingoPasadoIso,
     }),
-    asegurarSedeYJornadas({
-      token,
-      etapaId: etapa.id,
-      nombreComplejo: 'Club Sur Padel',
-      direccion: 'Camino Gral. Belgrano Km 21',
-      cantidadCanchas: 6,
-      sabadoIso: fechas.sabadoPasadoIso,
-      domingoIso: fechas.domingoPasadoIso,
-    }),
-  ])
+  ]
 
   const parejas = await inscribirParejasPorPlan({
     token,
@@ -1170,7 +1204,7 @@ async function main() {
 
   const base = await asegurarEscuelitasYJugadores(token)
   console.log(
-    `==> Base lista: ${base.escuelitasResueltas.length} escuelitas (nuevas: ${base.escuelitasCreadas}, profes nuevos: ${base.profesCreados}, alumnos nuevos: ${base.jugadoresCreados})`,
+    `==> Base lista: ${base.escuelitasResueltas.length} escuelitas (nuevas: ${base.escuelitasCreadas}, profes nuevos: ${base.profesCreados}, alumnos nuevos: ${base.jugadoresCreados}, con categoría asignada: ${base.jugadoresCreados + base.jugadoresActualizadosCat})`,
   )
 
   const fechas = obtenerFechasFinesDeSemana()
@@ -1209,7 +1243,7 @@ async function main() {
     `   PIN Planillero:  ${resQuilmes.sedeInfo.pinGenerado || '(sede ya existente — usá Rotar PIN en el panel)'}`,
   )
   console.log('\nProfesores (password para cuentas nuevas: ' + PROFE_PASSWORD + '):')
-  for (const cfg of ESCUELITAS_BASE.slice(0, 2)) {
+  for (const cfg of ESCUELITAS_BASE) {
     console.log(`  • ${cfg.nombre.padEnd(13)} | ${cfg.profeEmail}`)
   }
   console.log('===========================================================\n')

@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Pencil, Search, UserPlus } from 'lucide-react'
+import { getCategorias } from '../api/categoriasApi'
 import { listarEscuelitas } from '../api/escuelitasApi'
 import { actualizarJugador, crearJugador, listarJugadores } from '../api/jugadoresApi'
 import { useAuth } from '../auth/authContextBase'
 import { AlertaErrorBanner } from '../components/AlertaErrorBanner'
 import { LayoutAppShell } from '../components/LayoutAppShell'
+import type { CategoriaDto } from '../types/categoriaDto'
 import type { EscuelitaDto } from '../types/escuelitaDto'
 import type { JugadorDto } from '../types/jugadorDto'
 import { formatearFecha } from '../utils/formatoMoneda'
@@ -12,9 +14,11 @@ import { formatearFecha } from '../utils/formatoMoneda'
 export function ProfeJugadoresPage() {
   const { usuario } = useAuth()
   const [misEscuelitas, setMisEscuelitas] = useState<EscuelitaDto[]>([])
+  const [categorias, setCategorias] = useState<CategoriaDto[]>([])
   const [escuelitaId, setEscuelitaId] = useState('')
   const [jugadores, setJugadores] = useState<JugadorDto[]>([])
   const [buscar, setBuscar] = useState('')
+  const [filtroCategoriaId, setFiltroCategoriaId] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<unknown>(null)
 
@@ -23,15 +27,20 @@ export function ProfeJugadoresPage() {
   const [apellido, setApellido] = useState('')
   const [dni, setDni] = useState('')
   const [fechaNacimiento, setFechaNacimiento] = useState('')
+  const [categoriaHabitualId, setCategoriaHabitualId] = useState('')
   const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    async function cargarEscuelitas() {
+    async function cargarInicial() {
       setCargando(true)
       setError(null)
       try {
-        const todas = await listarEscuelitas(controller.signal)
+        const [todas, listaCategorias] = await Promise.all([
+          listarEscuelitas(controller.signal),
+          getCategorias(controller.signal),
+        ])
+        setCategorias(listaCategorias.slice().sort((a, b) => a.orden - b.orden))
         const propias = todas.filter((e) => e.profesorId === usuario?.id)
         setMisEscuelitas(propias)
         if (propias.length > 0) {
@@ -45,7 +54,7 @@ export function ProfeJugadoresPage() {
         setCargando(false)
       }
     }
-    void cargarEscuelitas()
+    void cargarInicial()
     return () => controller.abort()
   }, [usuario?.id])
 
@@ -57,7 +66,11 @@ export function ProfeJugadoresPage() {
       setError(null)
       try {
         const lista = await listarJugadores(
-          { escuelitaId, buscar: buscar || undefined },
+          {
+            escuelitaId,
+            buscar: buscar || undefined,
+            categoriaId: filtroCategoriaId || undefined,
+          },
           controller.signal,
         )
         setJugadores(lista)
@@ -70,7 +83,7 @@ export function ProfeJugadoresPage() {
     }
     void cargarJugadores()
     return () => controller.abort()
-  }, [escuelitaId, buscar])
+  }, [escuelitaId, buscar, filtroCategoriaId])
 
   function limpiarFormulario() {
     setEditandoId(null)
@@ -78,6 +91,7 @@ export function ProfeJugadoresPage() {
     setApellido('')
     setDni('')
     setFechaNacimiento('')
+    setCategoriaHabitualId('')
   }
 
   function iniciarEdicion(jugador: JugadorDto) {
@@ -86,6 +100,7 @@ export function ProfeJugadoresPage() {
     setApellido(jugador.apellido)
     setDni(jugador.dni ?? '')
     setFechaNacimiento(jugador.fechaNacimiento ?? '')
+    setCategoriaHabitualId(jugador.categoriaHabitualId ?? '')
     setError(null)
   }
 
@@ -107,16 +122,25 @@ export function ProfeJugadoresPage() {
         dni: dni.trim() ? dni.trim() : null,
         fechaNacimiento: fechaNacimiento ? fechaNacimiento : null,
         escuelitaId,
+        categoriaHabitualId: categoriaHabitualId || null,
       }
 
       if (editandoId) {
         const actualizado = await actualizarJugador(editandoId, payload)
-        setJugadores((prev) =>
-          prev.map((j) => (j.id === editandoId ? actualizado : j)),
-        )
+        setJugadores((prev) => {
+          if (
+            filtroCategoriaId &&
+            actualizado.categoriaHabitualId !== filtroCategoriaId
+          ) {
+            return prev.filter((j) => j.id !== editandoId)
+          }
+          return prev.map((j) => (j.id === editandoId ? actualizado : j))
+        })
       } else {
         const creado = await crearJugador(payload)
-        setJugadores((prev) => [creado, ...prev])
+        if (!filtroCategoriaId || creado.categoriaHabitualId === filtroCategoriaId) {
+          setJugadores((prev) => [creado, ...prev])
+        }
       }
       limpiarFormulario()
     } catch (err) {
@@ -262,6 +286,28 @@ export function ProfeJugadoresPage() {
                   />
                 </div>
 
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="jugador-categoria"
+                    className="mb-1 block text-xs font-semibold text-bosque"
+                  >
+                    Categoría habitual (opcional)
+                  </label>
+                  <select
+                    id="jugador-categoria"
+                    value={categoriaHabitualId}
+                    onChange={(e) => setCategoriaHabitualId(e.target.value)}
+                    className="min-h-11 w-full rounded-xl border border-borde bg-crema px-3.5 text-base text-bosque outline-none focus:border-bosque"
+                  >
+                    <option value="">Sin categoría asignada</option>
+                    {categorias.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="sm:col-span-2 flex justify-end pt-1">
                   <button
                     type="submit"
@@ -283,19 +329,35 @@ export function ProfeJugadoresPage() {
                 <h2 className="font-display text-lg font-bold text-bosque">
                   Alumnos ({jugadores.length})
                 </h2>
-                <div className="relative w-full sm:w-72">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-tinta-suave"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={buscar}
-                    onChange={(e) => setBuscar(e.target.value)}
-                    placeholder="Buscar por nombre o DNI..."
-                    aria-label="Buscar jugadores"
-                    className="min-h-11 w-full rounded-xl border border-borde bg-papel pr-3.5 pl-10 text-base text-bosque outline-none focus:border-bosque"
-                  />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <select
+                    aria-label="Filtrar alumnos por categoría"
+                    value={filtroCategoriaId}
+                    onChange={(e) => setFiltroCategoriaId(e.target.value)}
+                    className="min-h-11 rounded-xl border border-borde bg-papel px-3 text-sm font-semibold text-bosque outline-none focus:border-bosque"
+                  >
+                    <option value="">Todas las categorías</option>
+                    {categorias.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-tinta-suave"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={buscar}
+                      onChange={(e) => setBuscar(e.target.value)}
+                      placeholder="Buscar por nombre o DNI..."
+                      aria-label="Buscar jugadores"
+                      className="min-h-11 w-full rounded-xl border border-borde bg-papel pr-3.5 pl-10 text-base text-bosque outline-none focus:border-bosque"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -312,10 +374,21 @@ export function ProfeJugadoresPage() {
                       key={j.id}
                       className="flex items-start justify-between gap-3 rounded-xl border border-borde bg-papel p-4"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <h3 className="truncate text-base font-bold text-bosque">
-                          {j.nombre} {j.apellido}
-                        </h3>
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-base font-bold text-bosque">
+                            {j.nombre} {j.apellido}
+                          </h3>
+                          {j.categoriaHabitualNombre ? (
+                            <span className="inline-flex rounded-full bg-bosque px-2.5 py-0.5 text-xs font-bold text-lima">
+                              {j.categoriaHabitualNombre}
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-full bg-arena px-2.5 py-0.5 text-xs font-semibold text-tinta-suave">
+                              Sin categoría
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-tinta-suave tabular-nums">
                           {j.dni ? `DNI ${j.dni}` : 'DNI sin cargar'} ·{' '}
                           {j.fechaNacimiento
