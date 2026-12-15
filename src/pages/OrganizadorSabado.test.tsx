@@ -399,22 +399,35 @@ describe('Organizador Sábado (Zonas, Desempate Manual, Jornada y Grillado)', ()
       })
     })
 
-    // 2. Horarios: generar grillado
+    // Verificar que las zonas no muestran números de cancha ni el texto viejo
+    expect(screen.queryByText(/Sin cancha asignada/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Sin horario asignado')).toBeInTheDocument()
+
+    // 2. Horarios: asignar horarios con un clic (atajo todas las categorías al inicio de jornada)
     fireEvent.click(screen.getByRole('tab', { name: /Horarios/i }))
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Generar grillado horario/i }),
+        screen.getByRole('button', { name: /Asignar horarios/i }),
       ).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByRole('button', { name: /Generar grillado horario/i }))
+    expect(
+      screen.queryByText(/Generador automático de grillado horario/i),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Turnos mínimos de descanso/i),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Asignar horarios/i }))
 
     await waitFor(() => {
       expect(generarGrilladoBody).toMatchObject({
         jornadaIds: ['jor-1'],
         descansoTurnos: 1,
       })
+      expect(
+        screen.getByText(/Horarios asignados: 4 partidos/i),
+      ).toBeInTheDocument()
     })
-    expect(screen.getByText(/4 partidos asignados/i)).toBeInTheDocument()
 
     // 3. Sedes y PIN: cerrar jornada
     fireEvent.click(screen.getByRole('tab', { name: /Sedes y PIN/i }))

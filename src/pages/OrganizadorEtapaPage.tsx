@@ -580,7 +580,7 @@ export function OrganizadorEtapaPage() {
   return (
     <LayoutAppShell
       titulo={etapa ? `Organizar · ${etapa.nombre}` : 'Panel Organizador'}
-      subtitulo="Precios, estado de etapa, sedes/jornadas con PIN y módulo de caja."
+      subtitulo="Precios, sedes con PIN, zonas, horarios, llaves y caja."
       menuContextual={menuContextual}
     >
       <div className="space-y-5">
@@ -1020,7 +1020,7 @@ export function OrganizadorEtapaPage() {
                                   htmlFor={`jornada-canchas-${sede.id}`}
                                   className="mb-1 block text-xs font-semibold text-bosque"
                                 >
-                                  Cantidad de canchas
+                                  Canchas disponibles (capacidad simultánea)
                                 </label>
                                 <input
                                   id={`jornada-canchas-${sede.id}`}
@@ -1032,6 +1032,9 @@ export function OrganizadorEtapaPage() {
                                   onChange={(e) => setCantidadCanchas(e.target.value)}
                                   className="min-h-11 w-full rounded-xl border border-borde bg-papel px-3 text-base text-bosque tabular-nums"
                                 />
+                                <p className="mt-1 text-xs text-tinta-suave">
+                                  Solo define cuántos partidos pueden empezar a la misma hora.
+                                </p>
                               </div>
 
                               <div>
@@ -1164,8 +1167,9 @@ export function OrganizadorEtapaPage() {
                                   </p>
                                   <p className="text-tinta-suave tabular-nums">
                                     {formatearFecha(j.fecha)} · Inicio{' '}
-                                    {formatearHora(j.horaInicio)} · {j.cantidadCanchas}{' '}
-                                    canchas ({j.duracionTurnoMinutos} min)
+                                    {formatearHora(j.horaInicio)} · hasta{' '}
+                                    {j.cantidadCanchas} en simultáneo · turnos de{' '}
+                                    {j.duracionTurnoMinutos} min
                                   </p>
                                   {j.horaInicioBreak && j.horaFinBreak && (
                                     <p className="text-tinta-suave tabular-nums">
@@ -1248,6 +1252,7 @@ export function OrganizadorEtapaPage() {
                 categorias={etapa.categorias}
                 sedes={sedes}
                 tipoJornadaInicial={tipoJornadaHorarios}
+                onIrASedes={() => setTab('sedes')}
               />
             )}
 

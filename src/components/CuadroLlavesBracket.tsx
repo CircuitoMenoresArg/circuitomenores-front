@@ -1,10 +1,11 @@
 import { useMemo, useRef } from 'react'
-import { Check, Clock, Pencil, RotateCcw, Trophy } from 'lucide-react'
+import { Check, Clock, MapPin, Pencil, RotateCcw, Trophy } from 'lucide-react'
 import { ETIQUETA_ESTADO_PARTIDO, type EstadoPartido } from '../types/comunDto'
 import type { SetPartidoDto } from '../types/zonaDto'
 import {
   agruparPartidosPorRonda,
-  formatearFechaHora,
+  etiquetaInstancia,
+  formatearDiaHoraCorto,
 } from '../utils/formatoMoneda'
 
 export interface PartidoBracketData {
@@ -95,6 +96,7 @@ function ValorSetCelda({
 
 function CajaCruceBracket({
   partido,
+  codigoPartido,
   onCargarResultado,
   onDeshacerResultado,
   editandoEtiquetas,
@@ -102,6 +104,7 @@ function CajaCruceBracket({
   onChangeEtiqueta,
 }: {
   partido: PartidoBracketData
+  codigoPartido: string
   onCargarResultado?: (partido: PartidoBracketData) => void
   onDeshacerResultado?: (partido: PartidoBracketData) => void
   editandoEtiquetas: boolean
@@ -139,67 +142,75 @@ function CajaCruceBracket({
       ? null
       : ETIQUETA_ESTADO_PARTIDO[partido.estado as EstadoPartido] || partido.estado
 
-  const textoMeta = [
-    partido.ordenEnLlave !== null ? `#${partido.ordenEnLlave}` : null,
-    partido.fechaHoraProgramada
-      ? formatearFechaHora(partido.fechaHoraProgramada)
-      : null,
-    partido.numeroCancha !== null ? `C.${partido.numeroCancha}` : null,
-    partido.sedeNombre,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
   return (
     <article className="w-68 sm:w-72 shrink-0 overflow-hidden rounded-xl border border-borde bg-papel">
       {/* Cabecera compacta del cruce */}
-      <div className="flex items-center justify-between gap-2 border-b border-borde bg-arena/65 px-3 py-1.5 text-xs">
-        <span className="flex min-w-0 items-center gap-1 text-tinta-suave tabular-nums">
-          {!partido.esBye && (
-            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-          )}
-          <span className="truncate">{textoMeta || 'A programar'}</span>
-        </span>
+      <div className="border-b border-borde bg-arena/65 px-3 py-1.5 text-xs space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-tinta-suave tabular-nums">
+            <span className="font-bold text-bosque">{codigoPartido}</span>
+            {!partido.esBye && (
+              <>
+                <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {partido.fechaHoraProgramada
+                    ? formatearDiaHoraCorto(partido.fechaHoraProgramada)
+                    : 'A confirmar'}
+                </span>
+              </>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {etiquetaEstado && (
-            <span
-              className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
-                partido.esBye
-                  ? 'bg-crema text-tinta-suave'
-                  : partido.estado === 'Finalizado'
-                    ? 'bg-saldado-suave text-saldado'
-                    : 'bg-alerta-suave text-alerta'
-              }`}
-            >
-              {etiquetaEstado}
-            </span>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {etiquetaEstado && (
+              <span
+                className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
+                  partido.esBye
+                    ? 'bg-crema text-tinta-suave'
+                    : partido.estado === 'Finalizado'
+                      ? 'bg-saldado-suave text-saldado'
+                      : 'bg-alerta-suave text-alerta'
+                }`}
+              >
+                {etiquetaEstado}
+              </span>
+            )}
 
-          {puedeDeshacer && onDeshacerResultado && (
-            <button
-              type="button"
-              onClick={() => onDeshacerResultado(partido)}
-              aria-label={`Deshacer resultado cruce #${partido.ordenEnLlave ?? ''}`}
-              title="Deshacer resultado"
-              className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2 py-0.5 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Deshacer</span>
-            </button>
-          )}
+            {puedeDeshacer && onDeshacerResultado && (
+              <button
+                type="button"
+                onClick={() => onDeshacerResultado(partido)}
+                aria-label={`Deshacer resultado cruce #${partido.ordenEnLlave ?? ''}`}
+                title="Deshacer resultado"
+                className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-peligro/35 bg-peligro-suave px-2 py-0.5 text-xs font-bold text-peligro hover:bg-peligro hover:text-papel cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Deshacer</span>
+              </button>
+            )}
 
-          {puedeCargar && onCargarResultado && (
-            <button
-              type="button"
-              onClick={() => onCargarResultado(partido)}
-              className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-bosque px-2 py-0.5 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
-            >
-              <Pencil className="h-3 w-3" aria-hidden="true" />
-              <span>{partido.estado === 'Programado' ? 'Cargar' : 'Editar'}</span>
-            </button>
-          )}
+            {puedeCargar && onCargarResultado && (
+              <button
+                type="button"
+                onClick={() => onCargarResultado(partido)}
+                className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-bosque px-2 py-0.5 text-xs font-bold text-lima hover:bg-bosque-suave cursor-pointer"
+              >
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                <span>{partido.estado === 'Programado' ? 'Cargar' : 'Editar'}</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {!partido.esBye && partido.sedeNombre && (
+          <p className="flex items-start gap-1 text-xs font-semibold leading-snug text-bosque">
+            <MapPin
+              className="mt-0.5 h-3 w-3 shrink-0 text-terracota"
+              aria-hidden="true"
+            />
+            <span>{partido.sedeNombre}</span>
+          </p>
+        )}
       </div>
 
       {/* Fila Pareja 1 */}
@@ -329,6 +340,23 @@ export function CuadroLlavesBracket({
   const rondas = useMemo(() => agruparPartidosPorRonda(partidos), [partidos])
   const columnaRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
+  const { codigoPorPartidoId, filasTabla } = useMemo(() => {
+    const mapa = new Map<string, string>()
+    const filas: Array<{ codigo: string; partido: PartidoBracketData }> = []
+    let idx = 1
+    for (const r of rondas) {
+      for (const p of r.partidos) {
+        const codigo = `P${idx}`
+        idx += 1
+        mapa.set(p.id, codigo)
+        if (!p.esBye) {
+          filas.push({ codigo, partido: p })
+        }
+      }
+    }
+    return { codigoPorPartidoId: mapa, filasTabla: filas }
+  }, [rondas])
+
   if (rondas.length === 0) return null
 
   const ultimaRonda = rondas[rondas.length - 1]
@@ -432,6 +460,7 @@ export function CuadroLlavesBracket({
                               >
                                 <CajaCruceBracket
                                   partido={partido}
+                                  codigoPartido={codigoPorPartidoId.get(partido.id) ?? ''}
                                   onCargarResultado={onCargarResultado}
                                   onDeshacerResultado={onDeshacerResultado}
                                   editandoEtiquetas={editandoEtiquetas && esPrimera}
@@ -489,6 +518,7 @@ export function CuadroLlavesBracket({
                       <div key={partido.id} className="flex flex-1 items-center py-2">
                         <CajaCruceBracket
                           partido={partido}
+                          codigoPartido={codigoPorPartidoId.get(partido.id) ?? ''}
                           onCargarResultado={onCargarResultado}
                           onDeshacerResultado={onDeshacerResultado}
                           editandoEtiquetas={editandoEtiquetas && esPrimera}
@@ -535,6 +565,88 @@ export function CuadroLlavesBracket({
           )}
         </div>
       </div>
+
+      {/* Tabla resumen: Partidos de las llaves */}
+      {filasTabla.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-borde bg-papel">
+          <div className="flex items-center justify-between gap-2 border-b border-borde bg-arena/65 px-4 py-2.5">
+            <h3 className="font-display text-sm font-bold tracking-wide text-bosque uppercase">
+              Partidos de las llaves
+            </h3>
+            <span className="text-xs font-semibold text-tinta-suave tabular-nums">
+              {filasTabla.length}{' '}
+              {filasTabla.length === 1 ? 'partido' : 'partidos'}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-borde bg-crema/70 text-[11px] font-bold tracking-wider text-tinta-suave uppercase">
+                  <th scope="col" className="px-4 py-2.5">
+                    N° Partido
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Instancia
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Partido
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Día · Hora
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Club / Sede
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-borde">
+                {filasTabla.map(({ codigo, partido: p }) => {
+                  const nombre1 =
+                    p.pareja1Nombre || p.etiquetaOrigen1 || 'A definir'
+                  const nombre2 =
+                    p.pareja2Nombre || p.etiquetaOrigen2 || 'A definir'
+                  return (
+                    <tr key={p.id} className="hover:bg-crema/50">
+                      <td className="px-4 py-2.5 font-bold text-bosque tabular-nums whitespace-nowrap">
+                        {codigo}
+                      </td>
+                      <td className="px-4 py-2.5 font-semibold text-bosque whitespace-nowrap">
+                        {etiquetaInstancia(p.instanciaLlave)}
+                      </td>
+                      <td className="px-4 py-2.5 text-bosque">
+                        {nombre1} <span className="text-tinta-suave">vs</span>{' '}
+                        {nombre2}
+                      </td>
+                      <td className="px-4 py-2.5 text-tinta-suave tabular-nums whitespace-nowrap">
+                        {p.fechaHoraProgramada
+                          ? formatearDiaHoraCorto(p.fechaHoraProgramada)
+                          : 'A confirmar'}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {p.sedeNombre ? (
+                          <div>
+                            <span className="font-semibold text-bosque">
+                              {p.sedeNombre}
+                            </span>
+                            {p.sedeDireccion && (
+                              <span className="block text-xs text-tinta-suave">
+                                {p.sedeDireccion}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-tinta-suave">A confirmar</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

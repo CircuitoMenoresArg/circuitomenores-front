@@ -412,7 +412,7 @@ export function OrganizadorZonasTab({
           <strong className="text-bosque">Paso 1:</strong> Generá zonas (dejá{' '}
           <em>Cantidad</em> vacío para armar grupos de 3–4 parejas).{' '}
           <strong className="text-bosque">Paso 2:</strong> Pasá a la pestaña{' '}
-          <strong>Horarios</strong> para asignar sede, cancha y hora al Planillero.
+          <strong>Horarios</strong> para asignar sede y hora al Planillero.
         </p>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -431,7 +431,7 @@ export function OrganizadorZonasTab({
             >
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.categoriaNombre} ({c.tipoFormato})
+                  {c.categoriaNombre}
                 </option>
               ))}
             </select>
@@ -684,11 +684,12 @@ export function OrganizadorZonasTab({
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-tinta-suave tabular-nums">
                             {partido.sedeNombre
-                              ? `${partido.sedeNombre} · Cancha ${partido.numeroCancha ?? '-'}`
-                              : 'Sin cancha asignada'}
-                            {partido.fechaHoraProgramada
-                              ? ` · ${formatearFechaHora(partido.fechaHoraProgramada)}`
-                              : ''}
+                              ? `${partido.sedeNombre}${
+                                  partido.fechaHoraProgramada
+                                    ? ` · ${formatearFechaHora(partido.fechaHoraProgramada)}`
+                                    : ''
+                                }`
+                              : 'Sin horario asignado'}
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 font-bold ${

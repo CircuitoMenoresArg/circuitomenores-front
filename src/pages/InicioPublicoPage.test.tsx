@@ -411,10 +411,17 @@ describe('InicioPublicoPage (Vista Pública y Tiempo Real SignalR)', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /Cerrar búsqueda/i }))
 
-    // Cambiar a pestaña Llaves (árbol de cruces) y recibir evento SignalR en vivo
+    // Cambiar a pestaña Llaves (árbol de cruces + tabla Partidos de las llaves) y recibir evento SignalR en vivo
     fireEvent.click(screen.getByRole('tab', { name: /Llaves/i }))
     expect(screen.getByRole('heading', { name: 'Semifinal' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Final' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Partidos de las llaves/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'N° Partido' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Club / Sede' })).toBeInTheDocument()
+    expect(screen.getAllByText('Quilmes Padel').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('dom 13, 12:00').length).toBeGreaterThanOrEqual(2)
 
     partidoFinalizado = true
     await act(async () => {

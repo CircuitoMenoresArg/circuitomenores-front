@@ -526,7 +526,7 @@ export function OrganizadorLlavesTab({
             >
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.categoriaNombre} ({c.tipoFormato})
+                  {c.categoriaNombre}
                 </option>
               ))}
             </select>
@@ -865,7 +865,7 @@ export function OrganizadorLlavesTab({
                   >
                     {categoriasSuperiores.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.categoriaNombre} ({c.tipoFormato})
+                        {c.categoriaNombre}
                       </option>
                     ))}
                   </select>

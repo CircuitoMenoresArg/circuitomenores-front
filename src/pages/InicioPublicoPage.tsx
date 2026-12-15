@@ -81,7 +81,6 @@ function FilaPartidoCompacta({
       : partido.fechaJornada
         ? formatearFecha(partido.fechaJornada)
         : null,
-    partido.numeroCancha !== null ? `Cancha ${partido.numeroCancha}` : null,
     partido.sedeNombre,
   ]
     .filter(Boolean)
@@ -840,14 +839,14 @@ export function InicioPublicoPage() {
                     {categoriasAgrupadas.escuelita.length > 0 &&
                     categoriasAgrupadas.competencia.length > 0 ? (
                       <>
-                        <optgroup label="Escuelita · 4 Games">
+                        <optgroup label="Escuelita">
                           {categoriasAgrupadas.escuelita.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.nombre}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="Competencia · 6 Games">
+                        <optgroup label="Competencia">
                           {categoriasAgrupadas.competencia.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.nombre}

@@ -540,14 +540,14 @@ describe('Organizador Domingo (Llaves, Etiquetas, Promoción y Grillado Domingo)
       screen.getByText(/Resultado deshecho y 1 partido\(s\) siguiente\(s\) reseteado\(s\)/i),
     ).toBeInTheDocument()
 
-    // 5. Saltar a Horarios del domingo y generar grillado DomingoLlaves (tipoJornada: 2)
+    // 5. Saltar a Horarios del domingo y asignar horarios DomingoLlaves (tipoJornada: 2)
     fireEvent.click(screen.getByRole('button', { name: /Horarios del domingo/i }))
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Generar grillado horario/i }),
+        screen.getByRole('button', { name: /Asignar horarios/i }),
       ).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByRole('button', { name: /Generar grillado horario/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Asignar horarios/i }))
     await waitFor(() => {
       expect(generarGrilladoDomingoBody).toMatchObject({
         jornadaIds: ['jor-dom'],

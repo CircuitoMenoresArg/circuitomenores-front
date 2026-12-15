@@ -55,7 +55,7 @@ export function PlanilleroPartidosPage() {
 
   const [sesion] = useState(() => obtenerSesionPlanillero())
   const [partidos, setPartidos] = useState<PartidoPlanilleroDto[]>([])
-  const [canchaFiltro, setCanchaFiltro] = useState<number | 'Todas'>('Todas')
+  const [categoriaFiltro, setCategoriaFiltro] = useState<string>('Todas')
   const [jornadaFiltro, setJornadaFiltro] = useState<string>('Todas')
   const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstado>('Todos')
 
@@ -110,12 +110,12 @@ export function PlanilleroPartidosPage() {
     return () => window.clearInterval(id)
   }, [cargarPartidos, partidoAEditar, sesionValida])
 
-  const canchasDisponibles = useMemo(() => {
-    const nums = new Set<number>()
+  const categoriasDisponibles = useMemo(() => {
+    const nombres = new Set<string>()
     for (const p of partidos) {
-      if (p.numeroCancha !== null) nums.add(p.numeroCancha)
+      if (p.categoriaNombre) nombres.add(p.categoriaNombre)
     }
-    return Array.from(nums).sort((a, b) => a - b)
+    return Array.from(nombres).sort((a, b) => a.localeCompare(b, 'es'))
   }, [partidos])
 
   const jornadasDisponibles = useMemo(() => {
@@ -130,7 +130,9 @@ export function PlanilleroPartidosPage() {
 
   const partidosFiltrados = useMemo(() => {
     return partidos.filter((p) => {
-      if (canchaFiltro !== 'Todas' && p.numeroCancha !== canchaFiltro) return false
+      if (categoriaFiltro !== 'Todas' && p.categoriaNombre !== categoriaFiltro) {
+        return false
+      }
       if (jornadaFiltro !== 'Todas' && p.etapaSedeJornadaId !== jornadaFiltro) {
         return false
       }
@@ -138,7 +140,7 @@ export function PlanilleroPartidosPage() {
       if (estadoFiltro === 'Jugados' && p.estado === 'Programado') return false
       return true
     })
-  }, [partidos, canchaFiltro, jornadaFiltro, estadoFiltro])
+  }, [partidos, categoriaFiltro, jornadaFiltro, estadoFiltro])
 
   const todosBloqueados =
     partidos.length > 0 && partidos.every((p) => !p.puedeEditar)
@@ -269,31 +271,31 @@ export function PlanilleroPartidosPage() {
 
         {/* Filtros rápidos táctiles */}
         <section className="space-y-2.5 rounded-2xl border border-borde bg-papel p-3.5">
-          {canchasDisponibles.length > 0 && (
+          {categoriasDisponibles.length > 0 && (
             <div className="flex gap-1.5 overflow-x-auto pb-0.5">
               <button
                 type="button"
-                onClick={() => setCanchaFiltro('Todas')}
+                onClick={() => setCategoriaFiltro('Todas')}
                 className={`min-h-10 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  canchaFiltro === 'Todas'
+                  categoriaFiltro === 'Todas'
                     ? 'bg-bosque text-lima'
                     : 'bg-crema text-bosque border border-borde'
                 }`}
               >
-                Todas las canchas
+                Todas las categorías
               </button>
-              {canchasDisponibles.map((num) => (
+              {categoriasDisponibles.map((cat) => (
                 <button
-                  key={num}
+                  key={cat}
                   type="button"
-                  onClick={() => setCanchaFiltro(num)}
-                  className={`min-h-10 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold tabular-nums transition cursor-pointer ${
-                    canchaFiltro === num
+                  onClick={() => setCategoriaFiltro(cat)}
+                  className={`min-h-10 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    categoriaFiltro === cat
                       ? 'bg-bosque text-lima'
                       : 'bg-crema text-bosque border border-borde'
                   }`}
                 >
-                  Cancha {num}
+                  {cat}
                 </button>
               ))}
             </div>
@@ -345,7 +347,7 @@ export function PlanilleroPartidosPage() {
             {partidos.length === 0 && (
               <p className="text-xs text-tinta-suave">
                 Si todavía no aparecen partidos en este complejo, el organizador debe
-                generar las zonas y ejecutar el grillado en la pestaña{' '}
+                generar las zonas y asignar horarios en la pestaña{' '}
                 <strong>Horarios</strong>.
               </p>
             )}
@@ -354,7 +356,6 @@ export function PlanilleroPartidosPage() {
           <div className="space-y-3">
             {partidosFiltrados.map((partido) => {
               const marcador = formatearSets(partido.sets)
-              const esEscuelita = partido.tipoFormato === 'Escuelita4Games'
               return (
                 <article
                   key={partido.id}
@@ -362,14 +363,8 @@ export function PlanilleroPartidosPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="rounded-full bg-bosque px-2.5 py-0.5 font-bold text-lima tabular-nums">
-                        {partido.numeroCancha !== null
-                          ? `Cancha ${partido.numeroCancha}`
-                          : 'Sin cancha'}
-                      </span>
-                      <span className="rounded-full bg-arena px-2.5 py-0.5 font-bold text-bosque">
-                        {partido.categoriaNombre} ·{' '}
-                        {esEscuelita ? '4 Games' : '6 Games'}
+                      <span className="rounded-full bg-bosque px-2.5 py-0.5 font-bold text-lima">
+                        {partido.categoriaNombre}
                       </span>
                       {partido.zonaNombre ? (
                         <span className="rounded-full bg-crema px-2.5 py-0.5 font-semibold text-tinta-suave">
